@@ -209,9 +209,9 @@ export default function AdminDashboardPage() {
                             const total = charts.plan_distribution.reduce((sum, p) => sum + p.count, 0);
                             const percentage = total > 0 ? (plan.count / total) * 100 : 0;
                             return (
-                                <div key={plan.plan_type}>
+                                <div key={plan.plan_name}>
                                     <div className="flex justify-between text-sm mb-1">
-                                        <span className="capitalize text-gray-700">{plan.plan_type}</span>
+                                        <span className="capitalize text-gray-700">{plan.plan_name}</span>
                                         <span className="text-gray-500">{plan.count} ({percentage.toFixed(0)}%)</span>
                                     </div>
                                     <div className="h-2 bg-gray-100 rounded-full overflow-hidden">

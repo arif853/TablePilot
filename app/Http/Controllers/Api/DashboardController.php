@@ -124,8 +124,10 @@ class DashboardController extends BaseApiController
         // Plan distribution
         $planDistribution = Subscription::withoutGlobalScopes()
             ->active()
-            ->select('plan_type', DB::raw('COUNT(*) as count'))
-            ->groupBy('plan_type')
+            ->leftJoin('subscription_plans', 'subscriptions.plan_id', '=', 'subscription_plans.id')
+            ->selectRaw('COALESCE(subscription_plans.name, subscriptions.plan_type) as plan_name')
+            ->selectRaw('COUNT(*) as count')
+            ->groupBy('plan_name')
             ->get();
 
         // Expiring soon (next 30 days)

@@ -34,3 +34,27 @@ test('super admin dashboard includes the assigned plan on recent subscriptions',
         ->assertJsonPath('data.recent_subscriptions.0.tenant.name', 'Pizzame')
         ->assertJsonPath('data.recent_subscriptions.0.plan.name', 'Professional');
 });
+
+test('super admin dashboard groups active subscriptions by assigned plan name', function () {
+    $starter = SubscriptionPlan::factory()->create(['name' => 'Starter']);
+    $professional = SubscriptionPlan::factory()->create(['name' => 'Professional']);
+
+    Subscription::factory()->create([
+        'tenant_id' => Tenant::factory()->create()->id,
+        'plan_id' => $starter->id,
+        'plan_type' => 'custom',
+    ]);
+    Subscription::factory()->create([
+        'tenant_id' => Tenant::factory()->create()->id,
+        'plan_id' => $professional->id,
+        'plan_type' => 'custom',
+    ]);
+
+    $admin = User::factory()->superAdmin()->create();
+
+    $this->getJson('/api/dashboard', bearer($admin))
+        ->assertOk()
+        ->assertJsonCount(2, 'data.charts.plan_distribution')
+        ->assertJsonFragment(['plan_name' => 'Starter', 'count' => 1])
+        ->assertJsonFragment(['plan_name' => 'Professional', 'count' => 1]);
+});
