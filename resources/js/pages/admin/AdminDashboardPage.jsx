@@ -12,6 +12,11 @@ import {
     HiOutlineExclamation,
 } from 'react-icons/hi';
 
+const chartBarColors = {
+    blue: 'bg-blue-500',
+    green: 'bg-green-500',
+};
+
 // Simple chart components using CSS
 const MiniBarChart = ({ data, color = 'blue' }) => {
     if (!data || data.length === 0) return <div className="text-gray-400 text-sm">No data</div>;
@@ -24,7 +29,7 @@ const MiniBarChart = ({ data, color = 'blue' }) => {
                 return (
                     <div
                         key={i}
-                        className={`flex-1 bg-${color}-500 rounded-t opacity-80 hover:opacity-100 transition-opacity`}
+                        className={`flex-1 ${chartBarColors[color] || chartBarColors.blue} rounded-t opacity-80 hover:opacity-100 transition-opacity`}
                         style={{ height: `${Math.max(height, 4)}%` }}
                         title={`${item.month}: ${value}`}
                     />
@@ -270,7 +275,7 @@ export default function AdminDashboardPage() {
                                 <div>
                                     <p className="font-medium text-gray-900">{sub.tenant?.name}</p>
                                     <p className="text-xs text-gray-400 capitalize">
-                                        {sub.plan_type} • Expires {new Date(sub.expires_at).toLocaleDateString()}
+                                        {sub.plan?.name || sub.plan_type} • Expires {new Date(sub.expires_at).toLocaleDateString()}
                                     </p>
                                 </div>
                                 <span className={`text-xs px-2 py-1 rounded-full ${

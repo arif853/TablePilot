@@ -138,10 +138,10 @@ class DashboardController extends BaseApiController
         $recentTenants = Tenant::latest()->limit(5)->get(['id', 'name', 'slug', 'created_at', 'is_active']);
 
         $recentSubscriptions = Subscription::withoutGlobalScopes()
-            ->with('tenant:id,name,slug')
+            ->with(['tenant:id,name,slug', 'plan:id,name'])
             ->latest()
             ->limit(5)
-            ->get(['id', 'tenant_id', 'plan_type', 'status', 'expires_at', 'created_at']);
+            ->get(['id', 'tenant_id', 'plan_id', 'plan_type', 'status', 'expires_at', 'created_at']);
 
         // Commission/settlement stats
         $pendingCommission = Settlement::withoutGlobalScopes()
