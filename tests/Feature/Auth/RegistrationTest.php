@@ -3,9 +3,9 @@
 use App\Models\SubscriptionPlan;
 
 /**
- * Registration Tests (API)
+ * Registration tests
  *
- * Tests API user registration endpoint.
+ * Tests the public registration page and API endpoint.
  */
 
 test('new users can register via api', function () {
@@ -44,4 +44,10 @@ test('registration requires password confirmation', function () {
     ]);
 
     $response->assertStatus(422);
+});
+
+test('public registration URL serves the SPA registration page', function () {
+    $this->get('/register')
+        ->assertOk()
+        ->assertHeader('content-type', 'text/html; charset=UTF-8');
 });
