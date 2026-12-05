@@ -30,14 +30,17 @@ class PlatformSettingController extends BaseApiController
     {
         $request->validate([
             'platform_name'    => 'nullable|string|max:100',
-            'primary_color'    => 'nullable|string|max:20',
-            'secondary_color'  => 'nullable|string|max:20',
+            'primary_color'    => 'nullable|string|max:20|regex:/^#[0-9A-Fa-f]{6}$/',
+            'secondary_color'  => 'nullable|string|max:20|regex:/^#[0-9A-Fa-f]{6}$/',
             'footer_text'      => 'nullable|string|max:255',
             'powered_by_text'  => 'nullable|string|max:100',
             'powered_by_url'   => 'nullable|url|max:255',
             'platform_logo'    => 'nullable|image|mimes:png,jpg,jpeg,svg,webp|max:2048',
             'platform_logo_dark' => 'nullable|image|mimes:png,jpg,jpeg,svg,webp|max:2048',
             'platform_favicon' => 'nullable|image|mimes:png,ico,svg|max:512',
+        ], [
+            'primary_color.regex' => 'The primary color must be a six-digit hexadecimal color.',
+            'secondary_color.regex' => 'The secondary color must be a six-digit hexadecimal color.',
         ]);
 
         $textFields = ['platform_name', 'primary_color', 'secondary_color', 'footer_text', 'powered_by_text', 'powered_by_url'];

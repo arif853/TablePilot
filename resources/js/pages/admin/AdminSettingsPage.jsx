@@ -100,7 +100,15 @@ export default function AdminSettingsPage() {
             });
             toast.success('Platform branding updated!');
         },
-        onError: (err) => toast.error(err.response?.data?.message || 'Failed to update'),
+        onError: (err) => {
+            const errors = err.response?.data?.errors;
+            toast.error(
+                errors?.primary_color?.[0]
+                || errors?.secondary_color?.[0]
+                || err.response?.data?.message
+                || 'Failed to update'
+            );
+        },
     });
 
     const handleChange = (field, value) => {
@@ -249,6 +257,8 @@ export default function AdminSettingsPage() {
                                     className="input flex-1"
                                     value={form.primary_color || '#ED802A'}
                                     onChange={(e) => handleChange('primary_color', e.target.value)}
+                                    pattern="^#[0-9A-Fa-f]{6}$"
+                                    title="Enter a six-digit hexadecimal color, such as #ED802A."
                                     placeholder="#ED802A"
                                 />
                             </div>
@@ -266,6 +276,8 @@ export default function AdminSettingsPage() {
                                     className="input flex-1"
                                     value={form.secondary_color || '#B8560E'}
                                     onChange={(e) => handleChange('secondary_color', e.target.value)}
+                                    pattern="^#[0-9A-Fa-f]{6}$"
+                                    title="Enter a six-digit hexadecimal color, such as #B8560E."
                                     placeholder="#B8560E"
                                 />
                             </div>

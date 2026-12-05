@@ -1,11 +1,13 @@
 <?php
 
+use App\Models\Module;
 use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\TenantApplication;
 use App\Models\User;
 use App\Services\SubscriptionService;
+use Database\Seeders\ModuleSeeder;
 use Illuminate\Support\Facades\Mail;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 use function Pest\Laravel\getJson;
@@ -73,6 +75,16 @@ test('subscription plan features persist when created, reloaded and edited', fun
     getJson('/api/admin/plans', $headers)
         ->assertOk()
         ->assertJsonFragment(['id' => $planId, 'features' => $updatedFeatures]);
+});
+
+test('subscription plan list returns the saved module count', function () {
+    (new ModuleSeeder())->run();
+    $plan = SubscriptionPlan::factory()->create();
+    $plan->modules()->sync(Module::query()->limit(4)->pluck('id'));
+
+    getJson('/api/admin/plans', tenantManagementAdminHeaders())
+        ->assertOk()
+        ->assertJsonPath('data.0.modules_count', 4);
 });
 
 test('tenant index filters by status and search and can return every tenant for dropdowns', function () {

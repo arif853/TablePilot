@@ -293,7 +293,7 @@ export default function AdminPlansPage() {
                                 active subscriptions
                             </p>
                             <p className="text-sm text-gray-500 mt-1">
-                                <span className="font-semibold text-gray-900">{plan.module_count ?? '—'}</span> modules included
+                                <span className="font-semibold text-gray-900">{plan.modules_count ?? '—'}</span> modules included
                             </p>
                         </div>
 
