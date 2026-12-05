@@ -179,6 +179,16 @@ test('a settlement payment above the balance due is rejected', function () {
     expect($settlement->payments()->count())->toBe(0);
 });
 
+test('exporting pending settlements with no matches returns a header-only CSV', function () {
+    $super = User::factory()->superAdmin()->create();
+
+    $response = getJson('/api/admin/settlements/export?status=pending', bearer($super))->assertOk();
+
+    expect($response->getContent())->toBe(
+        "ID,Tenant,Period Start,Period End,Total Sold,Commission Rate,Commission Amount,Total Paid,Payable Balance,Status\n"
+    );
+});
+
 // ─── POS shifts ─────────────────────────────────────────────────────
 
 test('each restaurant has its own cash shift', function () {

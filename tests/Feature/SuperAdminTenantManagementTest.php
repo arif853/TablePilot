@@ -135,6 +135,33 @@ test('approving an application whose email already belongs to a tenant returns a
     expect($application->fresh()->status)->toBe('pending');
 });
 
+test('a rejected applicant sees a rejection notice instead of the pending approval notice at login', function () {
+    Mail::fake();
+    $headers = tenantManagementAdminHeaders();
+    $plan = SubscriptionPlan::factory()->create();
+    $applicant = User::factory()->restaurantAdmin()->pending()->create(['tenant_id' => null]);
+
+    $application = TenantApplication::create([
+        'user_id' => $applicant->id,
+        'plan_id' => $plan->id,
+        'restaurant_name' => 'Rejected Cafe',
+        'phone' => '01700000000',
+        'status' => 'verified',
+        'email_verified_at' => now(),
+    ]);
+
+    postJson("/api/admin/tenant-applications/{$application->id}/reject", [], $headers)
+        ->assertOk();
+
+    postJson('/api/auth/login', [
+        'email' => $applicant->email,
+        'password' => 'password',
+    ])->assertForbidden()
+        ->assertJsonPath('errors.next_step', 'application_rejected')
+        ->assertJsonPath('message', 'Your restaurant application was not approved. Please contact support for next steps.')
+        ->assertJsonMissing(['message' => 'Your application is awaiting admin approval.']);
+});
+
 test('super admin can list users with their tenant and filter by status', function () {
     $headers = tenantManagementAdminHeaders();
     $tenant = Tenant::factory()->create();

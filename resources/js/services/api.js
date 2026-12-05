@@ -354,6 +354,7 @@ export const adminAPI = {
     },
     settlements: {
         list: (params) => api.get('/admin/settlements', { params }),
+        export: (params) => api.get('/admin/settlements/export', { params, responseType: 'blob' }),
         show: (id) => api.get(`/admin/settlements/${id}`),
         stats: () => api.get('/admin/settlements/stats'),
         recordPayment: (id, data) => api.post(`/admin/settlements/${id}/payment`, data),

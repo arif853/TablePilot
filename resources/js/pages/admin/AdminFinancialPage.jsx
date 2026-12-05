@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminAPI } from '../../services/api';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
+import { blobErrorMessage, saveBlobResponse } from '../../utils/download';
 import toast from 'react-hot-toast';
 import {
     HiOutlineCurrencyDollar,
@@ -44,6 +45,16 @@ export default function AdminFinancialPage() {
             setPaymentData({ amount: '', method: 'bank_transfer', note: '' });
         },
         onError: (err) => toast.error(err.response?.data?.message || 'Failed to record payment'),
+    });
+
+    const exportMutation = useMutation({
+        mutationFn: () => adminAPI.settlements.export({
+            status: filters.status,
+            from_date: filters.from_date,
+            to_date: filters.to_date,
+        }),
+        onSuccess: (response) => saveBlobResponse(response, 'settlements-export.csv'),
+        onError: async (err) => toast.error(await blobErrorMessage(err, 'Failed to export settlements')),
     });
 
     const getStatusBadge = (status) => {
@@ -200,9 +211,13 @@ export default function AdminFinancialPage() {
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
                 <div className="px-6 py-4 border-b flex items-center justify-between">
                     <h3 className="font-semibold text-gray-900">Settlement Records</h3>
-                    <button className="btn-secondary text-sm flex items-center gap-2">
+                    <button
+                        onClick={() => exportMutation.mutate()}
+                        disabled={exportMutation.isPending}
+                        className="btn-secondary text-sm flex items-center gap-2"
+                    >
                         <HiOutlineDownload className="w-4 h-4" />
-                        Export
+                        {exportMutation.isPending ? 'Exporting...' : 'Export'}
                     </button>
                 </div>
                 <table className="w-full">

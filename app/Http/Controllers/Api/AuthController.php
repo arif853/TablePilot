@@ -47,6 +47,12 @@ class AuthController extends BaseApiController
         if (!$user->isActive()) {
             Auth::logout();
 
+            if ($user->tenantApplication?->status === 'rejected') {
+                return $this->error('Your restaurant application was not approved. Please contact support for next steps.', 403, [
+                    'next_step' => 'application_rejected',
+                ]);
+            }
+
             if ($user->isPendingVerification()) {
                 return $this->error('Please verify your email OTP before logging in.', 403, [
                     'next_step' => 'verify_email',
