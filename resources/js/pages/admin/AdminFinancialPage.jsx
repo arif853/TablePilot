@@ -178,26 +178,32 @@ export default function AdminFinancialPage() {
                         <option value="paid">Paid</option>
                         <option value="overdue">Overdue</option>
                     </select>
-                    <input
-                        type="date"
-                        value={filters.from_date}
-                        onChange={(e) => {
-                            setFilters(prev => ({ ...prev, from_date: e.target.value }));
-                            setPage(1);
-                        }}
-                        className="input"
-                        placeholder="From"
-                    />
-                    <input
-                        type="date"
-                        value={filters.to_date}
-                        onChange={(e) => {
-                            setFilters(prev => ({ ...prev, to_date: e.target.value }));
-                            setPage(1);
-                        }}
-                        className="input"
-                        placeholder="To"
-                    />
+                    <div className="flex flex-col">
+                        <label htmlFor="settlement-start-date" className="block text-sm text-gray-600 mb-1">Start date</label>
+                        <input
+                            id="settlement-start-date"
+                            type="date"
+                            value={filters.from_date}
+                            onChange={(e) => {
+                                setFilters(prev => ({ ...prev, from_date: e.target.value }));
+                                setPage(1);
+                            }}
+                            className="input"
+                        />
+                    </div>
+                    <div className="flex flex-col">
+                        <label htmlFor="settlement-end-date" className="block text-sm text-gray-600 mb-1">End date</label>
+                        <input
+                            id="settlement-end-date"
+                            type="date"
+                            value={filters.to_date}
+                            onChange={(e) => {
+                                setFilters(prev => ({ ...prev, to_date: e.target.value }));
+                                setPage(1);
+                            }}
+                            className="input"
+                        />
+                    </div>
                     <button
                         onClick={() => setFilters({ status: '', tenant_id: '', from_date: '', to_date: '' })}
                         className="text-sm text-gray-500 hover:text-gray-700"

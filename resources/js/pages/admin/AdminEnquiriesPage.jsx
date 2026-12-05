@@ -29,7 +29,12 @@ export default function AdminEnquiriesPage() {
 
     const markReadMutation = useMutation({
         mutationFn: (id) => adminAPI.enquiries.markRead(id),
-        onSuccess: () => {
+        onSuccess: (response) => {
+            setSelectedEnquiry((current) => (
+                current
+                    ? { ...current, status: response.data?.data?.status || 'read' }
+                    : current
+            ));
             queryClient.invalidateQueries(['admin-enquiries']);
             toast.success('Marked as read');
         },
@@ -47,7 +52,12 @@ export default function AdminEnquiriesPage() {
 
     const replyMutation = useMutation({
         mutationFn: ({ id, message }) => adminAPI.enquiries.reply(id, { message }),
-        onSuccess: () => {
+        onSuccess: (response) => {
+            setSelectedEnquiry((current) => (
+                current
+                    ? { ...current, status: response.data?.data?.status || 'replied' }
+                    : current
+            ));
             queryClient.invalidateQueries(['admin-enquiries']);
             toast.success('Reply sent');
             setShowReplyModal(false);
