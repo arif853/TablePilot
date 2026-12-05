@@ -24,7 +24,9 @@ class StoreSubscriptionRequest extends FormRequest
             'transaction_id' => 'nullable|string',
             'starts_at' => 'nullable|date',
             'expires_at' => 'nullable|date|after:starts_at',
-            'custom_days' => 'nullable|integer|min:1|required_if:plan_type,custom',
+            'custom_days' => $this->filled('plan_id')
+                ? 'nullable|integer|min:1'
+                : 'nullable|integer|min:1|required_if:plan_type,custom',
             'notes' => 'nullable|string|max:500',
         ];
     }
