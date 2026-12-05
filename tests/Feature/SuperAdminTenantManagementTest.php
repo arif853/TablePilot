@@ -44,6 +44,37 @@ test('static tenant and subscription routes are not swallowed by the resource sh
         ->assertJsonStructure(['data' => ['critical', 'warning', 'upcoming', 'counts']]);
 });
 
+test('subscription plan features persist when created, reloaded and edited', function () {
+    $headers = tenantManagementAdminHeaders();
+    $features = ['QA reporting'];
+
+    $created = postJson('/api/admin/plans', [
+        'name' => 'Plan Feature Persistence',
+        'slug' => 'plan-feature-persistence',
+        'price' => 123.45,
+        'annual_price' => 1234.56,
+        'duration_days' => 30,
+        'features' => $features,
+    ], $headers)->assertCreated()
+        ->assertJsonPath('data.features', $features);
+
+    $planId = $created->json('data.id');
+
+    getJson('/api/admin/plans', $headers)
+        ->assertOk()
+        ->assertJsonFragment(['id' => $planId, 'features' => $features]);
+
+    $updatedFeatures = ['QA reporting', 'Custom reports'];
+
+    putJson("/api/admin/plans/{$planId}", ['features' => $updatedFeatures], $headers)
+        ->assertOk()
+        ->assertJsonPath('data.features', $updatedFeatures);
+
+    getJson('/api/admin/plans', $headers)
+        ->assertOk()
+        ->assertJsonFragment(['id' => $planId, 'features' => $updatedFeatures]);
+});
+
 test('tenant index filters by status and search and can return every tenant for dropdowns', function () {
     $headers = tenantManagementAdminHeaders();
     Tenant::factory()->create(['name' => 'Alpha Kitchen', 'is_active' => true]);

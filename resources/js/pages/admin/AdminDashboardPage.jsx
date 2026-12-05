@@ -91,7 +91,7 @@ export default function AdminDashboardPage() {
                         <p className="font-medium text-yellow-800">
                             {kpi.expiring_soon} subscription{kpi.expiring_soon > 1 ? 's' : ''} expiring soon
                         </p>
-                        <Link to="/dashboard/admin/subscriptions" className="text-sm text-yellow-700 underline">
+                        <Link to="/dashboard/admin/subscriptions?tab=expiring" className="text-sm text-yellow-700 underline">
                             View expiring subscriptions →
                         </Link>
                     </div>
