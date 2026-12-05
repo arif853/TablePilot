@@ -77,7 +77,7 @@ class AuthController extends BaseApiController
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
+            'email' => 'required|email',
             'password' => 'required|string|min:8|confirmed',
             'restaurant_name' => 'required|string|max:255',
             'phone' => 'required|string|max:20',
@@ -86,35 +86,87 @@ class AuthController extends BaseApiController
         ]);
 
         $plan = SubscriptionPlan::active()->findOrFail($validated['plan_id']);
+        $existingUser = User::where('email', $validated['email'])->first();
+        $existingApplication = $existingUser
+            ? TenantApplication::where('user_id', $existingUser->id)->latest()->first()
+            : null;
+
+        if ($existingUser && (!$existingApplication || $existingApplication->status !== 'rejected' || $existingUser->tenant_id)) {
+            return $this->error('The email has already been taken.', 422, [
+                'email' => ['The email has already been taken.'],
+            ]);
+        }
 
         [$user, $application, $otp] = DB::transaction(function () use ($validated, $plan) {
-            $user = User::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'password' => $validated['password'],
-                'role' => User::ROLE_RESTAURANT_ADMIN,
-                'status' => 'pending',
-            ]);
+            $existingUser = User::where('email', $validated['email'])->first();
+            $existingApplication = $existingUser
+                ? TenantApplication::where('user_id', $existingUser->id)->latest()->first()
+                : null;
 
-            $application = TenantApplication::create([
-                'user_id' => $user->id,
-                'plan_id' => $plan->id,
-                'restaurant_name' => $validated['restaurant_name'],
-                'phone' => $validated['phone'],
-                'address' => $validated['address'] ?? null,
-                'trial_days_snapshot' => (int) $plan->trial_days,
-                'duration_days_snapshot' => (int) $plan->duration_days,
-                'price_snapshot' => $plan->price,
-                'plan_snapshot' => [
-                    'name' => $plan->name,
-                    'slug' => $plan->slug,
-                    'price' => $plan->price,
-                    'trial_days' => $plan->trial_days,
-                    'duration_days' => $plan->duration_days,
-                    'max_users' => $plan->max_users,
-                ],
-                'status' => 'pending',
-            ]);
+            if ($existingUser && $existingApplication?->status === 'rejected') {
+                $user = $existingUser;
+                $user->update([
+                    'name' => $validated['name'],
+                    'password' => $validated['password'],
+                    'role' => User::ROLE_RESTAURANT_ADMIN,
+                    'status' => 'pending',
+                ]);
+                $user->forceFill(['email_verified_at' => null])->save();
+
+                $application = $existingApplication;
+                $application->update([
+                    'plan_id' => $plan->id,
+                    'restaurant_name' => $validated['restaurant_name'],
+                    'phone' => $validated['phone'],
+                    'address' => $validated['address'] ?? null,
+                    'trial_days_snapshot' => (int) $plan->trial_days,
+                    'duration_days_snapshot' => (int) $plan->duration_days,
+                    'price_snapshot' => $plan->price,
+                    'plan_snapshot' => [
+                        'name' => $plan->name,
+                        'slug' => $plan->slug,
+                        'price' => $plan->price,
+                        'trial_days' => $plan->trial_days,
+                        'duration_days' => $plan->duration_days,
+                        'max_users' => $plan->max_users,
+                    ],
+                    'status' => 'pending',
+                    'email_verified_at' => null,
+                    'approved_at' => null,
+                    'approved_by' => null,
+                    'rejected_at' => null,
+                    'rejected_by' => null,
+                    'approval_notes' => null,
+                ]);
+            } else {
+                $user = User::create([
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'password' => $validated['password'],
+                    'role' => User::ROLE_RESTAURANT_ADMIN,
+                    'status' => 'pending',
+                ]);
+
+                $application = TenantApplication::create([
+                    'user_id' => $user->id,
+                    'plan_id' => $plan->id,
+                    'restaurant_name' => $validated['restaurant_name'],
+                    'phone' => $validated['phone'],
+                    'address' => $validated['address'] ?? null,
+                    'trial_days_snapshot' => (int) $plan->trial_days,
+                    'duration_days_snapshot' => (int) $plan->duration_days,
+                    'price_snapshot' => $plan->price,
+                    'plan_snapshot' => [
+                        'name' => $plan->name,
+                        'slug' => $plan->slug,
+                        'price' => $plan->price,
+                        'trial_days' => $plan->trial_days,
+                        'duration_days' => $plan->duration_days,
+                        'max_users' => $plan->max_users,
+                    ],
+                    'status' => 'pending',
+                ]);
+            }
 
             $otp = $this->issueOtp($application);
 
