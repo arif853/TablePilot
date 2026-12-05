@@ -72,7 +72,7 @@ export default function AdminEnquiriesPage() {
     if (isLoading) return <LoadingSpinner />;
 
     const enquiries = data?.data || [];
-    const pagination = data?.meta;
+    const pagination = data?.meta ?? data;
 
     return (
         <div className="space-y-6">
