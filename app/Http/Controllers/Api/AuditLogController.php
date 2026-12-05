@@ -91,14 +91,16 @@ class AuditLogController extends BaseApiController
     public function stats(Request $request): JsonResponse
     {
         $days = $request->get('days', 30);
+        $now = now();
+        $periodStart = $now->copy()->subDays($days);
 
-        $byAction = AuditLog::where('created_at', '>=', now()->subDays($days))
+        $byAction = AuditLog::where('created_at', '>=', $periodStart)
             ->selectRaw('action, COUNT(*) as count')
             ->groupBy('action')
             ->orderByDesc('count')
             ->get();
 
-        $byUser = AuditLog::where('created_at', '>=', now()->subDays($days))
+        $byUser = AuditLog::where('created_at', '>=', $periodStart)
             ->with('user:id,name')
             ->selectRaw('user_id, COUNT(*) as count')
             ->groupBy('user_id')
@@ -106,7 +108,7 @@ class AuditLogController extends BaseApiController
             ->limit(10)
             ->get();
 
-        $bySubject = AuditLog::where('created_at', '>=', now()->subDays($days))
+        $bySubject = AuditLog::where('created_at', '>=', $periodStart)
             ->whereNotNull('subject_type')
             ->selectRaw('subject_type, COUNT(*) as count')
             ->groupBy('subject_type')
@@ -120,7 +122,7 @@ class AuditLogController extends BaseApiController
                 ];
             });
 
-        $timeline = AuditLog::where('created_at', '>=', now()->subDays($days))
+        $timeline = AuditLog::where('created_at', '>=', $periodStart)
             ->selectRaw('DATE(created_at) as date, COUNT(*) as count')
             ->groupBy('date')
             ->orderBy('date')
@@ -128,7 +130,14 @@ class AuditLogController extends BaseApiController
 
         return $this->success([
             'period_days' => $days,
-            'total' => AuditLog::where('created_at', '>=', now()->subDays($days))->count(),
+            'total_logs' => AuditLog::count(),
+            'today' => AuditLog::whereBetween('created_at', [$now->copy()->startOfDay(), $now])->count(),
+            'this_week' => AuditLog::whereBetween('created_at', [$now->copy()->startOfWeek(), $now])->count(),
+            'unique_users' => AuditLog::where('created_at', '>=', $periodStart)
+                ->whereNotNull('user_id')
+                ->distinct('user_id')
+                ->count('user_id'),
+            'total' => AuditLog::where('created_at', '>=', $periodStart)->count(),
             'by_action' => $byAction,
             'by_user' => $byUser,
             'by_subject' => $bySubject,
