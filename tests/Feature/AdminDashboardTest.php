@@ -4,6 +4,18 @@ use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+beforeEach(function () {
+    if (DB::connection()->getDriverName() === 'sqlite') {
+        DB::connection()->getPdo()->sqliteCreateFunction(
+            'DATE_FORMAT',
+            fn (string $date, string $format): string => Carbon::parse($date)->format('Y-m'),
+            2,
+        );
+    }
+});
 
 test('super admin dashboard includes the assigned plan on recent subscriptions', function () {
     $plan = SubscriptionPlan::factory()->create(['name' => 'Professional']);
