@@ -79,6 +79,23 @@ test('user with inactive tenant gets 403', function () {
         ->assertJsonFragment(['message' => 'Tenant account is inactive.']);
 });
 
+test('inactive tenant staff cannot access the restaurant dashboard', function () {
+    $tenant = Tenant::factory()->inactive()->create();
+    Subscription::factory()->create(['tenant_id' => $tenant->id]);
+    $staff = User::factory()->staff()->create(['tenant_id' => $tenant->id]);
+    $token = auth('api')->login($staff);
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->getJson('/api/dashboard')
+        ->assertStatus(403)
+        ->assertJsonFragment(['message' => 'Tenant account is inactive.']);
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->getJson('/api/tables')
+        ->assertStatus(403)
+        ->assertJsonFragment(['message' => 'Tenant account is inactive.']);
+});
+
 // ─── CheckRole Middleware ───────────────────────────────────────────
 test('restaurant admin can access user management routes', function () {
     $tenant = Tenant::factory()->create();

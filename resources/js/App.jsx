@@ -81,6 +81,13 @@ function ProtectedRoute({ children, roles }) {
     if (!token || !user) {
         return <Navigate to="/login" replace />;
     }
+    if (
+        user.role !== 'super_admin'
+        && user.tenant
+        && user.tenant.is_active === false
+    ) {
+        return <Navigate to="/login" replace />;
+    }
 
     if (roles && !roles.includes(user.role)) {
         return <Navigate to={getDefaultDashboardPath(user.role)} replace />;

@@ -77,6 +77,15 @@ api.interceptors.response.use(
             window.location.href = '/login';
         }
 
+        if (
+            error.response?.status === 403
+            && error.response?.data?.message === 'Tenant account is inactive.'
+            && !error.config?.skipAuthRedirect
+        ) {
+            useAuthStore.getState().logout();
+            window.location.href = '/login';
+        }
+
         if (error.response?.status === 402) {
             // Subscription or trial expired
             const isTrialExpired = error.response?.data?.trial_expired === true;

@@ -156,7 +156,7 @@ $v1Routes = function () {
         });
 
         // Dashboard
-        Route::get('dashboard', [DashboardController::class, 'index']);
+        Route::get('dashboard', [DashboardController::class, 'index'])->middleware('tenant');
 
         // User Profile
         Route::prefix('profile')->group(function () {
