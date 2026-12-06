@@ -327,7 +327,7 @@ function restaurantOnTrial(): array
     return [$tenant->fresh(), $admin, $plan];
 }
 
-test('upgrading during the trial ends the trial flag but keeps the remaining trial days', function () {
+test('upgrading during the trial keeps the trial active and schedules the paid term', function () {
     [$tenant, , $plan] = restaurantOnTrial();
     expect($tenant->isOnTrial())->toBeTrue();
     $trialEnd = $tenant->trial_ends_at->copy();
@@ -340,18 +340,19 @@ test('upgrading during the trial ends the trial flag but keeps the remaining tri
     );
 
     $tenant = $tenant->fresh();
+    $trial = \App\Models\Subscription::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->id)
+        ->where('is_trial', true)
+        ->first();
 
-    // No more "Free trial / Upgrade Now" banner after paying…
-    expect($tenant->isOnTrial())->toBeFalse()
-        ->and($tenant->trial_ends_at)->toBeNull()
-        ->and($tenant->hasActiveSubscription())->toBeTrue();
-
-    // …and the unused trial days are not lost: the paid term starts when the trial ends.
-    expect($paid->starts_at->isSameDay($trialEnd))->toBeTrue()
+    expect($tenant->isOnTrial())->toBeTrue()
+        ->and($trial->status)->toBe('active')
+        ->and($paid->status)->toBe('pending')
+        ->and($paid->starts_at->isSameDay($trialEnd))->toBeTrue()
         ->and($paid->expires_at->isSameDay($trialEnd->copy()->addDays(30)))->toBeTrue();
 });
 
-test('after upgrading mid-trial the subscription endpoint reports an active paid plan', function () {
+test('after upgrading mid-trial the subscription endpoint keeps reporting the active trial', function () {
     [$tenant, $admin, $plan] = restaurantOnTrial();
 
     app(\App\Services\SubscriptionService::class)->createSubscription(
@@ -363,8 +364,8 @@ test('after upgrading mid-trial the subscription endpoint reports an active paid
 
     getJson('/api/subscription/current', bearer($admin))
         ->assertOk()
-        ->assertJsonPath('data.status', 'active')
-        ->assertJsonPath('data.is_on_trial', false)
+        ->assertJsonPath('data.status', 'trial')
+        ->assertJsonPath('data.is_on_trial', true)
         ->assertJsonPath('data.expired', false);
     // Access is not lost while the paid term waits for the trial's end date.
     getJson('/api/pos/shifts/current', bearer($admin))->assertOk();

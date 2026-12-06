@@ -25,12 +25,16 @@ class SubscriptionService
         return DB::transaction(function () use ($tenant, $plan, $paymentData, $isTrial, $initiatedBy) {
             $startsAt = $this->calculateStartDate($tenant);
             $expiresAt = (clone $startsAt)->addDays((int) $plan->duration_days);
+            $isScheduled = !$isTrial && $startsAt->greaterThan(now()->startOfDay());
 
-            // End currently active/grace subscriptions when creating a fresh paid subscription now.
-            Subscription::withoutGlobalScopes()
-                ->where('tenant_id', $tenant->id)
-                ->whereIn('status', ['active', 'grace'])
-                ->update(['status' => 'expired']);
+            if (!$isScheduled) {
+                // Only replace terms that are already current. A future paid term must
+                // leave the trial or grace period active until it starts.
+                Subscription::withoutGlobalScopes()
+                    ->where('tenant_id', $tenant->id)
+                    ->whereIn('status', ['active', 'grace'])
+                    ->update(['status' => 'expired']);
+            }
 
             $subscription = Subscription::withoutGlobalScopes()->create([
                 'tenant_id' => $tenant->id,
@@ -44,7 +48,7 @@ class SubscriptionService
                 'starts_at' => $startsAt,
                 'expires_at' => $expiresAt,
                 'grace_ends_at' => null,
-                'status' => 'active',
+                'status' => $isScheduled ? 'pending' : 'active',
                 'initiated_by' => $initiatedBy,
                 'notes' => $paymentData['notes'] ?? null,
             ]);
@@ -57,7 +61,7 @@ class SubscriptionService
             // A paid subscription ends the trial; otherwise Tenant::isOnTrial() keeps
             // reporting a trial and the "Free trial / Upgrade Now" banner never goes away.
             // Any trial days still left are kept — the paid period starts when they end.
-            if (!$isTrial) {
+            if (!$isTrial && !$isScheduled) {
                 $tenantUpdates['trial_ends_at'] = null;
             }
 
@@ -167,6 +171,27 @@ class SubscriptionService
 
     public function getAccessStatus(Tenant $tenant): string
     {
+        $scheduled = Subscription::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'pending')
+            ->whereDate('starts_at', '<=', today())
+            ->whereDate('expires_at', '>=', today())
+            ->orderBy('starts_at')
+            ->first();
+
+        if ($scheduled) {
+            Subscription::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->id)
+                ->whereIn('status', ['active', 'grace'])
+                ->update(['status' => 'expired']);
+
+            $scheduled->update(['status' => 'active']);
+            $tenant->update([
+                'is_active' => true,
+                'trial_ends_at' => null,
+            ]);
+        }
+
         $current = $this->getCurrentSubscription($tenant);
 
         if (!$current) {

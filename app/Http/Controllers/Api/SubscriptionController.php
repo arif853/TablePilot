@@ -463,12 +463,16 @@ class SubscriptionController extends BaseApiController
         }
 
         $subscription = DB::transaction(function () use ($tenant, $plan, $validated, $renewalBaseDate) {
-            Subscription::withoutGlobalScopes()
-                ->where('tenant_id', $tenant->id)
-                ->where('status', 'active')
-                ->update(['status' => 'expired']);
-
             $duration = (int) $plan->duration_days;
+            $scheduled = $renewalBaseDate->copy()->startOfDay()->greaterThan(now()->startOfDay());
+            $startsAt = $scheduled ? $renewalBaseDate->copy()->startOfDay() : now()->startOfDay();
+
+            if (!$scheduled) {
+                Subscription::withoutGlobalScopes()
+                    ->where('tenant_id', $tenant->id)
+                    ->whereIn('status', ['active', 'grace'])
+                    ->update(['status' => 'expired']);
+            }
 
             $created = Subscription::withoutGlobalScopes()->create([
                 'tenant_id' => $tenant->id,
@@ -478,9 +482,9 @@ class SubscriptionController extends BaseApiController
                 'amount' => $validated['custom_amount'] ?? $plan->price,
                 'payment_method' => $validated['payment_method'] ?? 'manual',
                 'payment_ref' => $validated['payment_ref'] ?? null,
-                'starts_at' => now()->startOfDay(),
+                'starts_at' => $startsAt,
                 'expires_at' => $renewalBaseDate->copy()->addDays($duration),
-                'status' => 'active',
+                'status' => $scheduled ? 'pending' : 'active',
                 'initiated_by' => 'super_admin',
                 'notes' => $validated['notes'] ?? 'Manual renewal by super admin',
             ]);

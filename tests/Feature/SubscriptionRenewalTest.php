@@ -54,38 +54,91 @@ test('renewing a subscription extends from the current expiry and stores an audi
         'notes' => 'Renewed by admin',
     ], $headers);
 
+    $renewalBase = now()->addDays(3)->startOfDay();
+    $paidExpiry = $renewalBase->copy()->addDays(30);
+
     $response->assertCreated()
-        ->assertJsonPath('data.expires_at', '2026-04-26')
-        ->assertJsonPath('data.renewal_base_date', '2026-03-27');
+        ->assertJsonPath('data.expires_at', $paidExpiry->toDateString())
+        ->assertJsonPath('data.renewal_base_date', $renewalBase->toDateString());
 
     assertDatabaseHas('subscriptions', [
         'tenant_id' => $tenant->id,
-        'status' => 'expired',
-        'expires_at' => '2026-03-27 00:00:00',
-    ]);
-
-    assertDatabaseHas('subscriptions', [
-        'tenant_id' => $tenant->id,
-        'status' => 'active',
+        'status' => 'pending',
         'plan_id' => $plan->id,
-        'plan_type' => 'custom',
-        'amount' => '1500.00',
-        'starts_at' => '2026-03-24 00:00:00',
-        'expires_at' => '2026-04-26 00:00:00',
     ]);
 
-    $activeSubscription = Subscription::withoutGlobalScopes()
+    $pendingSubscription = Subscription::withoutGlobalScopes()
         ->where('tenant_id', $tenant->id)
-        ->where('status', 'active')
+        ->where('status', 'pending')
         ->firstOrFail();
 
     assertDatabaseHas('audit_logs', [
         'action' => 'subscription_renewed',
         'subject_type' => Subscription::class,
-        'subject_id' => $activeSubscription->id,
+        'subject_id' => $pendingSubscription->id,
         'user_id' => $admin->id,
     ]);
 
     expect($tenant->fresh()->is_active)->toBeTrue();
-    expect($activeSubscription->expires_at->toDateString())->toBe('2026-04-26');
+    expect($pendingSubscription->expires_at->toDateString())->toBe($paidExpiry->toDateString());
+});
+
+test('adding a paid term during a future trial preserves the trial and creates a pending term', function () {
+    [$admin, $headers] = superAdminAuthHeaders();
+    $tenant = Tenant::factory()->create(['is_active' => true]);
+    $trial = Subscription::factory()->create([
+        'tenant_id' => $tenant->id,
+        'is_trial' => true,
+        'status' => 'active',
+        'starts_at' => now()->subDay()->startOfDay(),
+        'expires_at' => now()->addDays(2)->startOfDay(),
+    ]);
+    $tenant->update(['trial_ends_at' => $trial->expires_at]);
+    $plan = SubscriptionPlan::factory()->create([
+        'name' => 'Paid 30',
+        'slug' => 'paid-30',
+        'price' => 1999,
+        'duration_days' => 30,
+    ]);
+
+    postJson("/api/admin/subscriptions/{$tenant->id}/renew", [
+        'plan_id' => $plan->id,
+        'payment_method' => 'manual',
+        'payment_ref' => 'TRX-SCHEDULED',
+    ], $headers)->assertCreated();
+
+    expect($trial->fresh()->status)->toBe('active');
+
+    $paid = Subscription::withoutGlobalScopes()
+        ->where('tenant_id', $tenant->id)
+        ->where('is_trial', false)
+        ->firstOrFail();
+
+    expect($paid->status)->toBe('pending')
+        ->and($paid->starts_at->toDateString())->toBe($trial->expires_at->toDateString())
+        ->and($paid->expires_at->toDateString())->toBe($trial->expires_at->copy()->addDays(30)->toDateString());
+});
+
+test('a paid term activates automatically when its scheduled start date arrives', function () {
+    $tenant = Tenant::factory()->create(['is_active' => true]);
+    $trial = Subscription::factory()->create([
+        'tenant_id' => $tenant->id,
+        'is_trial' => true,
+        'status' => 'active',
+        'starts_at' => now()->subDays(3),
+        'expires_at' => now()->subDay(),
+    ]);
+    $paid = Subscription::factory()->create([
+        'tenant_id' => $tenant->id,
+        'is_trial' => false,
+        'status' => 'pending',
+        'starts_at' => now()->startOfDay(),
+        'expires_at' => now()->addDays(30),
+    ]);
+
+    $status = app(\App\Services\SubscriptionService::class)->getAccessStatus($tenant);
+
+    expect($status)->toBe('active')
+        ->and($trial->fresh()->status)->toBe('expired')
+        ->and($paid->fresh()->status)->toBe('active');
 });

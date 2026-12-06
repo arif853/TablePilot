@@ -50,6 +50,7 @@ class Subscription extends Model
     public function scopeActive($query)
     {
         return $query->where('status', 'active')
+            ->where('starts_at', '<=', today())
             ->where('expires_at', '>=', today());
     }
 
@@ -68,7 +69,9 @@ class Subscription extends Model
     // Helpers
     public function isActive(): bool
     {
-        return $this->status === 'active' && $this->expires_at->gte(today());
+        return $this->status === 'active'
+            && $this->starts_at->lte(today())
+            && $this->expires_at->gte(today());
     }
 
     public function isInGrace(): bool
