@@ -189,4 +189,6 @@ test('changing a tenant plan immediately updates its module matrix', function ()
         ->and($professionalEntry['has_access'])->toBeTrue()
         ->and($starterEntry['plan_includes'])->toBeFalse()
         ->and($starterEntry['has_access'])->toBeFalse();
+
+    expect($tenant->activeSubscription()->first()?->plan?->name)->toBe('Professional');
 });

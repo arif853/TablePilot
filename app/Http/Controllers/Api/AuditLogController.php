@@ -38,12 +38,14 @@ class AuditLogController extends BaseApiController
         }
 
         // Filter by date range
-        if ($from = $request->get('from')) {
-            $query->where('created_at', '>=', $from);
+        $from = $request->get('from', $request->get('from_date'));
+        if ($from) {
+            $query->where('created_at', '>=', \Illuminate\Support\Carbon::parse($from)->startOfDay());
         }
 
-        if ($to = $request->get('to')) {
-            $query->where('created_at', '<=', $to);
+        $to = $request->get('to', $request->get('to_date'));
+        if ($to) {
+            $query->where('created_at', '<=', \Illuminate\Support\Carbon::parse($to)->endOfDay());
         }
 
         // Search in old_values or new_values JSON
@@ -152,12 +154,14 @@ class AuditLogController extends BaseApiController
     {
         $query = AuditLog::with(['user:id,name', 'tenant:id,name']);
 
-        if ($from = $request->get('from')) {
-            $query->where('created_at', '>=', $from);
+        $from = $request->get('from', $request->get('from_date'));
+        if ($from) {
+            $query->where('created_at', '>=', \Illuminate\Support\Carbon::parse($from)->startOfDay());
         }
 
-        if ($to = $request->get('to')) {
-            $query->where('created_at', '<=', $to);
+        $to = $request->get('to', $request->get('to_date'));
+        if ($to) {
+            $query->where('created_at', '<=', \Illuminate\Support\Carbon::parse($to)->endOfDay());
         }
 
         if ($action = $request->get('action')) {

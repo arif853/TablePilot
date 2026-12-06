@@ -28,7 +28,15 @@ export default function AdminAuditLogPage() {
 
     const { data, isLoading } = useQuery({
         queryKey: ['admin-audit-logs', page, filters],
-        queryFn: () => adminAPI.auditLogs.list({ page, per_page: 25, ...filters }).then(r => r.data),
+        queryFn: () => adminAPI.auditLogs.list({
+            page,
+            per_page: 25,
+            action: filters.action,
+            user_id: filters.user_id,
+            tenant_id: filters.tenant_id,
+            from: filters.from_date,
+            to: filters.to_date,
+        }).then(r => r.data),
     });
 
     const { data: actions } = useQuery({
@@ -62,7 +70,13 @@ export default function AdminAuditLogPage() {
     };
 
     const handleExport = () => {
-        adminAPI.auditLogs.export(filters).then(response => {
+        adminAPI.auditLogs.export({
+            action: filters.action,
+            user_id: filters.user_id,
+            tenant_id: filters.tenant_id,
+            from: filters.from_date,
+            to: filters.to_date,
+        }).then(response => {
             const url = window.URL.createObjectURL(new Blob([response.data]));
             const link = document.createElement('a');
             link.href = url;

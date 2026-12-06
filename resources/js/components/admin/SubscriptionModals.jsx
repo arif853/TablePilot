@@ -46,6 +46,14 @@ export function RenewSubscriptionModal({ tenant, subscription, isOpen, onClose }
         enabled: isOpen,
     });
 
+    const { data: tenantStats } = useQuery({
+        queryKey: ['admin-tenant-stats', tenant?.id],
+        queryFn: () => adminAPI.tenants.stats(tenant.id).then((r) => r.data.data),
+        enabled: isOpen && !!tenant?.id && !subscription,
+    });
+
+    const activeSubscription = subscription || tenantStats?.tenant?.active_subscription || null;
+
     const renewMutation = useMutation({
         mutationFn: (data) => adminAPI.subscriptions.renew(tenant.id, data),
         onSuccess: (res) => {
@@ -76,10 +84,10 @@ export function RenewSubscriptionModal({ tenant, subscription, isOpen, onClose }
             <form key={`${tenant.id}-${plans ? 'loaded' : 'loading'}`} onSubmit={handleSubmit} className="space-y-4">
                 <div className="bg-gray-50 rounded-lg p-3 text-sm">
                     <p className="font-medium text-gray-900">{tenant.name}</p>
-                    {subscription ? (
+                    {activeSubscription ? (
                         <p className="text-gray-500">
-                            Current: {subscription.plan?.name || <span className="capitalize">{subscription.plan_type}</span>}
-                            {subscription.is_trial ? ' (trial)' : ''} — expires {formatDate(subscription.expires_at)}
+                            Current: {activeSubscription.plan?.name || <span className="capitalize">{activeSubscription.plan_type}</span>}
+                            {activeSubscription.is_trial ? ' (trial)' : ''} — expires {formatDate(activeSubscription.expires_at)}
                         </p>
                     ) : (
                         <p className="text-gray-500">No active subscription. The new plan starts today.</p>

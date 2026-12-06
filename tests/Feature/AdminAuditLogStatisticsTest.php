@@ -44,3 +44,26 @@ test('audit log statistics expose counts for the admin summary cards', function 
         ->assertJsonPath('data.unique_users', 2)
         ->assertJsonPath('data.total', 3);
 });
+
+test('audit log date filters exclude entries outside the selected whole days', function () {
+    $superAdmin = User::factory()->superAdmin()->create();
+
+    foreach ([Carbon::parse('2026-03-22 23:59:59'), Carbon::parse('2026-03-23 00:00:00'), Carbon::parse('2026-03-23 23:59:59'), Carbon::parse('2026-03-24 00:00:00')] as $createdAt) {
+        $log = new AuditLog(['action' => 'updated']);
+        $log->created_at = $createdAt;
+        $log->updated_at = $createdAt;
+        $log->save();
+    }
+
+    $token = auth('api')->login($superAdmin);
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->getJson('/api/admin/audit-logs?from_date=2026-03-23&to_date=2026-03-23')
+        ->assertOk()
+        ->assertJsonCount(2, 'data');
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->getJson('/api/admin/audit-logs?from=2026-03-24&to=2026-03-24')
+        ->assertOk()
+        ->assertJsonCount(1, 'data');
+});
