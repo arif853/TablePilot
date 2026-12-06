@@ -20,6 +20,8 @@ const statusTones = {
     completed: 'gray',
     cancelled: 'red',
     active: 'green',
+    draft: 'gray',
+    sent: 'green',
     grace: 'yellow',
     expired: 'red',
     pending: 'yellow',

@@ -243,3 +243,25 @@ test('super admin role and status cannot be changed through the user endpoint', 
     putJson("/api/admin/users/{$otherAdmin->id}", ['name' => 'Renamed Admin'], $headers)
         ->assertOk();
 });
+
+test('saved announcement drafts remain draft in list and details', function () {
+    $headers = tenantManagementAdminHeaders();
+
+    $created = postJson('/api/admin/announcements', [
+        'title' => 'QA Schedule Dec 5',
+        'body' => 'QA only: draft scheduling verification.',
+        'type' => 'in_app',
+        'recipients_type' => 'all',
+    ], $headers)->assertCreated()
+        ->assertJsonPath('data.status', 'draft');
+
+    $id = $created->json('data.id');
+
+    getJson('/api/admin/announcements', $headers)
+        ->assertOk()
+        ->assertJsonFragment(['id' => $id, 'status' => 'draft']);
+
+    getJson("/api/admin/announcements/{$id}", $headers)
+        ->assertOk()
+        ->assertJsonPath('data.announcement.status', 'draft');
+});

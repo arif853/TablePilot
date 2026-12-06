@@ -180,9 +180,7 @@ export default function AdminAnnouncementsPage() {
                                     {getRecipientsLabel(announcement.recipients_type)}
                                 </td>
                                 <td className="px-4 py-3">
-                                    <StatusBadge status={announcement.status === 'sent' ? 'active' : 'pending'}>
-                                        {announcement.status}
-                                    </StatusBadge>
+                                    <StatusBadge status={announcement.status} />
                                 </td>
                                 <td className="px-4 py-3 text-gray-500">
                                     {new Date(announcement.created_at).toLocaleDateString()}
