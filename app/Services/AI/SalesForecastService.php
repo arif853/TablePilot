@@ -41,14 +41,69 @@ class SalesForecastService
             return array_merge($cached, ['cached' => true]);
         }
 
+        $totalOrders = Order::where('tenant_id', $this->tenantId)
+            ->completed()
+            ->where('created_at', '>=', Carbon::now()->subDays(30)->startOfDay())
+            ->count();
+
+        if ($totalOrders < 14) {
+            return [
+                'success' => true,
+                'insufficient_data' => true,
+                'forecast' => collect(range(1, $days))->map(function (int $index): array {
+                    $date = Carbon::now()->addDays($index);
+
+                    return [
+                        'date' => $date->format('Y-m-d'),
+                        'day_name' => $date->format('l'),
+                        'predicted_revenue' => 0,
+                        'predicted_orders' => 0,
+                    ];
+                })->all(),
+                'summary' => [
+                    'predicted_revenue' => 0,
+                    'predicted_orders' => 0,
+                    'confidence' => 0,
+                    'trend' => 'stable',
+                ],
+                'busy_hours' => [],
+                'busy_days' => [],
+                'insights' => 'Not enough historical data yet. Complete at least 14 orders over the next two weeks to generate meaningful sales forecasts.',
+                'orders_found' => $totalOrders,
+                'generated_at' => now()->toISOString(),
+                'cached' => false,
+            ];
+        }
+
         // Gather historical data
         $historicalData = $this->gatherHistoricalData();
 
         if ($historicalData['total_orders'] < 14) {
             return [
-                'success' => false,
-                'error' => 'Not enough historical data. Need at least 2 weeks of orders for forecasting.',
+                'success' => true,
+                'insufficient_data' => true,
+                'forecast' => collect(range(1, $days))->map(function (int $index): array {
+                    $date = Carbon::now()->addDays($index);
+
+                    return [
+                        'date' => $date->format('Y-m-d'),
+                        'day_name' => $date->format('l'),
+                        'predicted_revenue' => 0,
+                        'predicted_orders' => 0,
+                    ];
+                })->all(),
+                'summary' => [
+                    'predicted_revenue' => 0,
+                    'predicted_orders' => 0,
+                    'confidence' => 0,
+                    'trend' => 'stable',
+                ],
+                'busy_hours' => [],
+                'busy_days' => [],
+                'insights' => 'Not enough historical data yet. Complete at least 14 orders over the next two weeks to generate meaningful sales forecasts.',
                 'orders_found' => $historicalData['total_orders'],
+                'generated_at' => now()->toISOString(),
+                'cached' => false,
             ];
         }
 

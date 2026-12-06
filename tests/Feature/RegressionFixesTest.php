@@ -413,3 +413,22 @@ test('a restaurant in its grace period can still take POS orders', function () {
         'items' => [['menu_item_id' => $item->id, 'qty' => 1]],
     ], bearer($admin))->assertCreated();
 });
+
+test('a new restaurant with no orders gets a forecast empty state instead of a load error', function () {
+    [$tenant, $admin] = restaurantWithAdmin();
+
+    $result = app(\App\Services\AI\SalesForecastService::class)
+        ->forTenant($tenant->id)
+        ->getForecast(7);
+
+    expect($result['success'])->toBeTrue()
+        ->and($result['insufficient_data'])->toBeTrue()
+        ->and($result['orders_found'])->toBe(0)
+        ->and(count($result['forecast']))->toBe(7);
+
+    getJson('/api/ai/forecast?days=7', bearer($admin))
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('insufficient_data', true)
+        ->assertJsonPath('orders_found', 0);
+});

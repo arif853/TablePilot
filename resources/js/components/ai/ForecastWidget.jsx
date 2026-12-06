@@ -119,6 +119,24 @@ const ForecastWidget = () => {
     }
 
     if (!forecast) return null;
+    if (forecast.insufficient_data) {
+        return (
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                <div className="flex items-center gap-3 mb-3">
+                    <div className="p-2 bg-orange-100 rounded-lg">
+                        <Sparkles className="w-5 h-5 text-[#ED802A]" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-gray-800">Sales Forecast</h3>
+                </div>
+                <div className="flex items-start gap-2 text-amber-700 bg-amber-50 p-3 rounded-lg">
+                    <AlertCircle className="w-5 h-5 shrink-0" />
+                    <span className="text-sm">
+                        Not enough historical data yet. Complete at least 14 orders over two weeks to generate meaningful forecasts.
+                    </span>
+                </div>
+            </div>
+        );
+    }
 
     const { summary, forecast: dailyForecast, busy_hours, insights } = forecast;
 
