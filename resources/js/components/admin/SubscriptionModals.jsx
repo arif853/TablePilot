@@ -8,7 +8,13 @@ const toSubscriptionType = (slug) => (slug === 'monthly' || slug === 'yearly' ? 
 const formatDate = (date) => (date ? new Date(date).toLocaleDateString() : '—');
 
 // Every view that shows subscription state
-const SUBSCRIPTION_QUERY_KEYS = [['admin-subscriptions'], ['admin-expiring'], ['admin-tenants'], ['admin-tenant-stats']];
+const SUBSCRIPTION_QUERY_KEYS = [
+    ['admin-subscriptions'],
+    ['admin-expiring'],
+    ['admin-tenants'],
+    ['admin-tenant-stats'],
+    ['admin-tenant-modules'],
+];
 
 function useInvalidateSubscriptions() {
     const queryClient = useQueryClient();

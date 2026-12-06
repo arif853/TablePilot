@@ -464,7 +464,14 @@ class SubscriptionController extends BaseApiController
 
         $subscription = DB::transaction(function () use ($tenant, $plan, $validated, $renewalBaseDate) {
             $duration = (int) $plan->duration_days;
-            $scheduled = $renewalBaseDate->copy()->startOfDay()->greaterThan(now()->startOfDay());
+            $trialSubscription = Subscription::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'active')
+                ->where('is_trial', true)
+                ->whereDate('expires_at', '>=', today())
+                ->first();
+            $scheduled = $trialSubscription !== null
+                && $renewalBaseDate->copy()->startOfDay()->greaterThan(now()->startOfDay());
             $startsAt = $scheduled ? $renewalBaseDate->copy()->startOfDay() : now()->startOfDay();
 
             if (!$scheduled) {
