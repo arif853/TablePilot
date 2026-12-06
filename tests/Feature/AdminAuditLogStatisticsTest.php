@@ -67,3 +67,21 @@ test('audit log date filters exclude entries outside the selected whole days', f
         ->assertOk()
         ->assertJsonCount(1, 'data');
 });
+
+test('audit log To Date filter excludes entries after the selected day', function () {
+    $superAdmin = User::factory()->superAdmin()->create();
+
+    foreach ([Carbon::parse('2026-03-23 00:00:00'), Carbon::parse('2026-03-23 23:59:59'), Carbon::parse('2026-03-24 00:00:00')] as $createdAt) {
+        $log = new AuditLog(['action' => 'updated']);
+        $log->created_at = $createdAt;
+        $log->updated_at = $createdAt;
+        $log->save();
+    }
+
+    $token = auth('api')->login($superAdmin);
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->getJson('/api/admin/audit-logs?to=2026-03-23')
+        ->assertOk()
+        ->assertJsonCount(2, 'data');
+});
