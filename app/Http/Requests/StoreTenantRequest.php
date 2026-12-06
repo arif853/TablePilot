@@ -19,7 +19,24 @@ class StoreTenantRequest extends FormRequest
             'email' => 'required|email|unique:tenants,email',
             'phone' => 'nullable|string|max:20',
             'address' => 'nullable|string|max:500',
-            'authorized_wifi_ip' => 'nullable|string|max:255',
+            'authorized_wifi_ip' => [
+                'nullable',
+                'string',
+                'max:255',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ($value === null || trim((string) $value) === '') {
+                        return;
+                    }
+
+                    foreach (explode(',', (string) $value) as $ip) {
+                        $ip = trim($ip);
+                        if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+                            $fail('Authorized WiFi IP must contain only valid IPv4 or IPv6 addresses separated by commas.');
+                            return;
+                        }
+                    }
+                },
+            ],
             'payment_mode' => 'nullable|in:platform,seller',
             'commission_rate' => 'nullable|numeric|min:0|max:100',
             'tax_rate' => 'nullable|numeric|min:0|max:100',

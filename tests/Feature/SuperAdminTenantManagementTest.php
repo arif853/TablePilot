@@ -265,3 +265,22 @@ test('saved announcement drafts remain draft in list and details', function () {
         ->assertOk()
         ->assertJsonPath('data.announcement.status', 'draft');
 });
+
+test('tenant authorized WiFi IP rejects a non-IP value', function () {
+    $headers = tenantManagementAdminHeaders();
+    $tenant = Tenant::factory()->create(['authorized_wifi_ip' => null]);
+
+    putJson("/api/admin/tenants/{$tenant->id}", [
+        'authorized_wifi_ip' => 'not-an-ip',
+    ], $headers)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('authorized_wifi_ip');
+
+    expect($tenant->fresh()->authorized_wifi_ip)->toBeNull();
+
+    putJson("/api/admin/tenants/{$tenant->id}", [
+        'authorized_wifi_ip' => '192.168.1.10, 2001:db8::1',
+    ], $headers)->assertOk();
+
+    expect($tenant->fresh()->authorized_wifi_ip)->toBe('192.168.1.10, 2001:db8::1');
+});

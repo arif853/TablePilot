@@ -7,6 +7,21 @@ import { adminAPI, apiErrorMessage } from '../../services/api';
 const TEXT_FIELDS = ['name', 'email', 'phone', 'address', 'payment_mode', 'commission_rate', 'tax_rate', 'max_users', 'authorized_wifi_ip'];
 const CLEARABLE_FIELDS = ['phone', 'address', 'authorized_wifi_ip'];
 
+function isValidIpList(value) {
+    const normalized = value.trim();
+    if (!normalized) return true;
+
+    return normalized.split(',').every((item) => {
+        const ip = item.trim();
+        if (!ip) return false;
+
+        const ipv4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+        if (ipv4) return ipv4.slice(1).every((part) => Number(part) <= 255);
+
+        return ip.includes(':') && /^[0-9a-fA-F:.]+$/.test(ip);
+    });
+}
+
 export default function EditTenantModal({ tenant, isOpen, onClose }) {
     const queryClient = useQueryClient();
 
@@ -23,6 +38,14 @@ export default function EditTenantModal({ tenant, isOpen, onClose }) {
 
     const handleSubmit = (e) => {
         e.preventDefault();
+        const wifiInput = e.target.elements.authorized_wifi_ip;
+        if (!isValidIpList(wifiInput?.value || '')) {
+            wifiInput.setCustomValidity('Enter valid IPv4 or IPv6 addresses separated by commas.');
+            wifiInput.reportValidity();
+            return;
+        }
+        wifiInput?.setCustomValidity('');
+
         const form = new FormData(e.target);
         const formData = new FormData();
 
