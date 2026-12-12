@@ -50,10 +50,20 @@ export default function CustomerCartPage() {
     const [voucherLoading, setVoucherLoading] = useState(false);
     const [orderType, setOrderType] = useState(tableId ? 'dine' : 'parcel');
     const [paymentMethod, setPaymentMethod] = useState('cash');
+    const [paymentGateway, setPaymentGateway] = useState('');
     const [customerName, setCustomerName] = useState('');
     const [customerPhone, setCustomerPhone] = useState('');
     const [notes, setLocalNotes] = useState('');
     const [payingOnline, setPayingOnline] = useState(false);
+    const availableGateways = restaurant?.payment_gateways || [];
+
+    useEffect(() => {
+        if (availableGateways.length > 0 && !availableGateways.includes(paymentGateway)) {
+            setPaymentGateway(availableGateways[0]);
+        } else if (availableGateways.length === 0 && paymentMethod === 'online') {
+            setPaymentMethod('cash');
+        }
+    }, [availableGateways, paymentGateway, paymentMethod]);
 
     // Persist customer info for repeat visits
     useEffect(() => {
@@ -120,10 +130,15 @@ export default function CustomerCartPage() {
                 return;
             }
 
-            toast.success('Order placed!');
             const trackingUrl = accessToken
                 ? `/order/${orderNumber}?access_token=${encodeURIComponent(accessToken)}`
                 : `/order/${orderNumber}`;
+            if (paymentMethod === 'online' && orderData.payment_error) {
+                toast.error(orderData.payment_error);
+                navigate(trackingUrl);
+                return;
+            }
+            toast.success('Order placed!');
             navigate(trackingUrl);
         },
         onError: (err) => toast.error(err.response?.data?.message || 'Order failed'),
@@ -144,6 +159,7 @@ export default function CustomerCartPage() {
             customer_name: customerName || undefined,
             customer_phone: customerPhone || undefined,
             payment_method: paymentMethod,
+            ...(paymentMethod === 'online' ? { payment_gateway: paymentGateway } : {}),
             notes: notes || undefined,
         };
 
@@ -338,17 +354,19 @@ export default function CustomerCartPage() {
                                 <HiOutlineCash className="w-6 h-6" style={{ color: paymentMethod === 'cash' ? inkColor : '#6b7280' }} />
                                 <span className="text-xs font-medium" style={{ color: paymentMethod === 'cash' ? inkColor : '#6b7280' }}>Counter</span>
                             </button>
-                            <button
-                                onClick={() => setPaymentMethod('online')}
-                                className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl border-2 transition-all ${
-                                    paymentMethod === 'online'
-                                        ? 'border-restaurant bg-restaurant/10'
-                                        : 'border-gray-200 bg-white hover:border-gray-300'
-                                }`}
-                            >
-                                <HiOutlineCreditCard className="w-6 h-6" style={{ color: paymentMethod === 'online' ? inkColor : '#6b7280' }} />
-                                <span className="text-xs font-medium" style={{ color: paymentMethod === 'online' ? inkColor : '#6b7280' }}>Online</span>
-                            </button>
+                            {availableGateways.length > 0 && (
+                                <button
+                                    onClick={() => setPaymentMethod('online')}
+                                    className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl border-2 transition-all ${
+                                        paymentMethod === 'online'
+                                            ? 'border-restaurant bg-restaurant/10'
+                                            : 'border-gray-200 bg-white hover:border-gray-300'
+                                    }`}
+                                >
+                                    <HiOutlineCreditCard className="w-6 h-6" style={{ color: paymentMethod === 'online' ? inkColor : '#6b7280' }} />
+                                    <span className="text-xs font-medium" style={{ color: paymentMethod === 'online' ? inkColor : '#6b7280' }}>Online</span>
+                                </button>
+                            )}
                             {orderType === 'dine' && (
                                 <button
                                     onClick={() => setPaymentMethod('pay_later')}
@@ -366,8 +384,25 @@ export default function CustomerCartPage() {
                         {paymentMethod === 'online' && (
                             <div className="mt-3 p-3 bg-restaurant/10 border border-restaurant/30 rounded-xl">
                                 <p className="text-xs text-gray-700">
-                                    You will be redirected to SSLCommerz secure payment gateway.
+                                    Select a secure payment provider:
                                 </p>
+                                {availableGateways.length > 1 ? (
+                                    <select
+                                        className="input mt-2"
+                                        value={paymentGateway}
+                                        onChange={(event) => setPaymentGateway(event.target.value)}
+                                    >
+                                        {availableGateways.map((gateway) => (
+                                            <option key={gateway} value={gateway}>
+                                                {gateway === 'bkash' ? 'bKash' : 'SSLCommerz'}
+                                            </option>
+                                        ))}
+                                    </select>
+                                ) : (
+                                    <p className="text-xs font-medium text-gray-800 mt-1">
+                                        {paymentGateway === 'bkash' ? 'bKash' : 'SSLCommerz'}
+                                    </p>
+                                )}
                             </div>
                         )}
                         {paymentMethod === 'pay_later' && (

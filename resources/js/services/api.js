@@ -282,7 +282,11 @@ export const customerAPI = {
     table: (slug, tableId) => api.get(`/customer/restaurant/${slug}/table/${tableId}`),
     placeOrder: (slug, data) => api.post(`/customer/restaurant/${slug}/order`, data),
     validateVoucher: (slug, code, subtotal = 0) => api.post('/customer/voucher/validate', { tenant_slug: slug, code, subtotal }),
-    initiatePayment: (orderNumber) => api.post('/payment/sslcommerz/initiate', { order_number: orderNumber }),
+    initiatePayment: (orderNumber, accessToken, paymentGateway) => api.post('/payment/order/initiate', {
+        order_number: orderNumber,
+        access_token: accessToken,
+        payment_gateway: paymentGateway,
+    }),
 };
 
 // POS Terminal

@@ -13,7 +13,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\BillingService;
-use App\Services\SslCommerzService;
+use App\Services\OrderPaymentService;
 use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -135,6 +135,13 @@ class OrderController extends BaseApiController
             return $this->error('Restaurant not available', 404);
         }
 
+        if (($request->payment_method ?? 'cash') === 'online') {
+            $gateway = $request->input('payment_gateway');
+            if (!$gateway || !in_array($gateway, $tenant->available_payment_gateways, true)) {
+                return $this->error('Online payment is not available for this restaurant using the selected method.', 422);
+            }
+        }
+
         // Check subscription
         if ($tenant->isSubscriptionExpired()) {
             return $this->error('Restaurant is currently unavailable', 503);
@@ -165,41 +172,17 @@ class OrderController extends BaseApiController
                 report($e);
             }
 
-            // If online payment, initiate SSLCommerz
-            $paymentUrl = null;
+            $paymentResult = null;
             if (($request->payment_method ?? 'cash') === 'online') {
-                $sslCommerz = app(SslCommerzService::class);
-                if ($sslCommerz->isEnabled()) {
-                    $tranId = 'ORDER-' . $order->order_number . '-' . time();
-                    $baseUrl = url('/');
-
-                    $result = $sslCommerz->initiatePayment([
-                        'amount'         => $order->grand_total,
-                        'currency'       => 'BDT',
-                        'tran_id'        => $tranId,
-                        'success_url'    => "{$baseUrl}/api/payment/sslcommerz/success",
-                        'fail_url'       => "{$baseUrl}/api/payment/sslcommerz/fail",
-                        'cancel_url'     => "{$baseUrl}/api/payment/sslcommerz/cancel",
-                        'ipn_url'        => "{$baseUrl}/api/payment/sslcommerz/ipn",
-                        'customer_name'  => $order->customer_name ?? 'Customer',
-                        'customer_phone' => $order->customer_phone ?? '01700000000',
-                        'product_name'   => "Order #{$order->order_number}",
-                        'num_items'      => $order->items->count(),
-                    ]);
-
-                    if ($result['success']) {
-                        $order->update([
-                            'transaction_id'  => $tranId,
-                            'payment_gateway' => 'sslcommerz',
-                        ]);
-                        $paymentUrl = $result['gateway_url'];
-                    }
-                }
+                $paymentResult = app(OrderPaymentService::class)->initiate($order, $request->input('payment_gateway'));
             }
 
+            $order = $order->fresh();
             $responseData = $order->toArray();
-            if ($paymentUrl) {
-                $responseData['payment_url'] = $paymentUrl;
+            if ($paymentResult && $paymentResult['success']) {
+                $responseData['payment_url'] = $paymentResult['payment_url'];
+            } elseif ($paymentResult) {
+                $responseData['payment_error'] = $paymentResult['error'];
             }
 
             if (!empty($order->public_access_token)) {
@@ -310,6 +293,8 @@ class OrderController extends BaseApiController
         $order->setRelation('restaurant', Tenant::withoutGlobalScopes()
             ->select(['name', 'slug', 'logo', 'primary_color', 'secondary_color'])
             ->find($order->tenant_id));
+        $tenant = Tenant::withoutGlobalScopes()->find($order->tenant_id);
+        $order->setAttribute('available_payment_gateways', $tenant?->available_payment_gateways ?? []);
 
         return $this->success($order);
     }

@@ -50,6 +50,25 @@ class Tenant extends Model
         'is_active',
         'max_users',
         'trial_ends_at',
+        'payment_sslcommerz_enabled',
+        'payment_sslcommerz_store_id',
+        'payment_sslcommerz_store_password',
+        'payment_sslcommerz_sandbox',
+        'payment_bkash_enabled',
+        'payment_bkash_app_key',
+        'payment_bkash_app_secret',
+        'payment_bkash_username',
+        'payment_bkash_password',
+        'payment_bkash_sandbox',
+    ];
+
+    protected $hidden = [
+        'payment_sslcommerz_store_id',
+        'payment_sslcommerz_store_password',
+        'payment_bkash_app_key',
+        'payment_bkash_app_secret',
+        'payment_bkash_username',
+        'payment_bkash_password',
     ];
 
     protected function casts(): array
@@ -66,7 +85,58 @@ class Tenant extends Model
             'kitchen_target_minutes' => 'integer',
             'social_links' => 'array',
             'trial_ends_at' => 'datetime',
+            'payment_sslcommerz_enabled' => 'boolean',
+            'payment_sslcommerz_store_id' => 'encrypted',
+            'payment_sslcommerz_store_password' => 'encrypted',
+            'payment_sslcommerz_sandbox' => 'boolean',
+            'payment_bkash_enabled' => 'boolean',
+            'payment_bkash_app_key' => 'encrypted',
+            'payment_bkash_app_secret' => 'encrypted',
+            'payment_bkash_username' => 'encrypted',
+            'payment_bkash_password' => 'encrypted',
+            'payment_bkash_sandbox' => 'boolean',
         ];
+    }
+
+    public function getAvailablePaymentGatewaysAttribute(): array
+    {
+        if ($this->payment_mode !== 'seller') {
+            return [];
+        }
+
+        $gateways = [];
+
+        if ($this->payment_sslcommerz_enabled && $this->hasSslCommerzCredentials()) {
+            $gateways[] = 'sslcommerz';
+        }
+
+        if ($this->payment_bkash_enabled && $this->hasBkashCredentials()) {
+            $gateways[] = 'bkash';
+        }
+
+        return $gateways;
+    }
+
+    public function getPaymentGatewayCredentialsAttribute(): array
+    {
+        return [
+            'sslcommerz' => $this->hasSslCommerzCredentials(),
+            'bkash' => $this->hasBkashCredentials(),
+        ];
+    }
+
+    private function hasSslCommerzCredentials(): bool
+    {
+        return !empty($this->payment_sslcommerz_store_id)
+            && !empty($this->payment_sslcommerz_store_password);
+    }
+
+    private function hasBkashCredentials(): bool
+    {
+        return !empty($this->payment_bkash_app_key)
+            && !empty($this->payment_bkash_app_secret)
+            && !empty($this->payment_bkash_username)
+            && !empty($this->payment_bkash_password);
     }
 
     /**

@@ -50,7 +50,21 @@ class TenantController extends BaseApiController
 
         $perPage = min(max((int) $request->get('per_page', 15), 1), 100);
 
-        return $this->paginated($query->latest(), $perPage);
+        $tenants = $query->latest()->paginate($perPage);
+        $tenants->getCollection()->transform(
+            fn (Tenant $tenant) => $this->withPaymentGatewayMetadata($tenant)
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => $tenants->items(),
+            'meta' => [
+                'current_page' => $tenants->currentPage(),
+                'last_page' => $tenants->lastPage(),
+                'per_page' => $tenants->perPage(),
+                'total' => $tenants->total(),
+            ],
+        ]);
     }
 
     public function store(StoreTenantRequest $request): JsonResponse
@@ -150,7 +164,7 @@ class TenantController extends BaseApiController
             return $this->notFound('Tenant not found');
         }
 
-        return $this->success($tenant);
+        return $this->success($this->withPaymentGatewayMetadata($tenant));
     }
 
     public function update(UpdateTenantRequest $request, int $id): JsonResponse
@@ -164,6 +178,41 @@ class TenantController extends BaseApiController
         $data = $request->validated();
         $original = $tenant->toArray();
 
+        $clearSslCommerz = (bool) ($data['clear_sslcommerz_credentials'] ?? false);
+        unset($data['clear_sslcommerz_credentials']);
+
+        $clearBkash = (bool) ($data['clear_bkash_credentials'] ?? false);
+        unset($data['clear_bkash_credentials']);
+
+        $sslCommerzCredentials = ['payment_sslcommerz_store_id', 'payment_sslcommerz_store_password'];
+        $bkashCredentials = ['payment_bkash_app_key', 'payment_bkash_app_secret', 'payment_bkash_username', 'payment_bkash_password'];
+
+        if ($clearSslCommerz) {
+            foreach ($sslCommerzCredentials as $field) {
+                $data[$field] = null;
+            }
+            $data['payment_sslcommerz_enabled'] = false;
+        } else {
+            foreach ($sslCommerzCredentials as $field) {
+                if (array_key_exists($field, $data) && blank($data[$field])) {
+                    unset($data[$field]);
+                }
+            }
+        }
+
+        if ($clearBkash) {
+            foreach ($bkashCredentials as $field) {
+                $data[$field] = null;
+            }
+            $data['payment_bkash_enabled'] = false;
+        } else {
+            foreach ($bkashCredentials as $field) {
+                if (array_key_exists($field, $data) && blank($data[$field])) {
+                    unset($data[$field]);
+                }
+            }
+        }
+
         if ($request->hasFile('logo')) {
             // Delete old logo when replacing
             if ($tenant->logo) {
@@ -176,7 +225,7 @@ class TenantController extends BaseApiController
 
         AuditLogger::logUpdated($tenant, $original);
 
-        return $this->success($tenant->fresh(), 'Tenant updated successfully');
+        return $this->success($this->withPaymentGatewayMetadata($tenant->fresh()), 'Tenant updated successfully');
     }
 
     public function destroy(int $id): JsonResponse
@@ -478,5 +527,12 @@ class TenantController extends BaseApiController
         }, $filename, [
             'Content-Type' => 'text/csv',
         ]);
+    }
+
+    private function withPaymentGatewayMetadata(Tenant $tenant): Tenant
+    {
+        return $tenant
+            ->setAttribute('available_payment_gateways', $tenant->available_payment_gateways)
+            ->setAttribute('payment_gateway_credentials', $tenant->payment_gateway_credentials);
     }
 }

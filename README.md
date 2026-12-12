@@ -40,7 +40,7 @@ Customers scan a **QR code** at their table, browse the menu, place orders, and 
 
 ### 💳 Payment System
 - **Offline**: Pay at counter (cash) — staff marks as paid from dashboard
-- **Online**: Framework for SSLCommerz, bKash, ShurjoPay gateway integration
+- **Online**: Tenant-specific SSLCommerz and bKash merchant accounts; ShurjoPay is not enabled
 - Payment status tracking: `pending`, `paid`, `failed`, `refunded`
 - **POS Invoice**: Thermal-printer-style (80mm) invoice generation
   - Customers can view & download from order tracking page

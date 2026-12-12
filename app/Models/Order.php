@@ -42,6 +42,8 @@ class Order extends Model
         'payment_status',
         'transaction_id',
         'payment_gateway',
+        'gateway_payment_id',
+        'gateway_transaction_reference',
         'split_payment_details',
         'paid_at',
         'source',
@@ -50,6 +52,8 @@ class Order extends Model
 
     protected $hidden = [
         'public_access_token',
+        'gateway_payment_id',
+        'gateway_transaction_reference',
     ];
 
     protected function casts(): array

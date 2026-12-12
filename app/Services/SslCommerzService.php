@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Tenant;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -31,11 +32,23 @@ class SslCommerzService
      * @param array $data Order/payment data
      * @return array ['success' => bool, 'gateway_url' => string|null, 'session_key' => string|null]
      */
-    public function initiatePayment(array $data): array
+    public function initiatePayment(array $data, ?Tenant $tenant = null): array
     {
+        $config = $tenant
+            ? $this->tenantCredentials($tenant)
+            : [
+                'store_id' => $this->storeId,
+                'store_password' => $this->storePassword,
+                'api_url' => $this->apiUrl,
+            ];
+
+        if (!$config) {
+            return ['success' => false, 'gateway_url' => null, 'error' => 'SSLCommerz is not configured for this restaurant'];
+        }
+
         $postData = [
-            'store_id'       => $this->storeId,
-            'store_passwd'   => $this->storePassword,
+            'store_id'       => $config['store_id'],
+            'store_passwd'   => $config['store_password'],
             'total_amount'   => $data['amount'],
             'currency'       => $data['currency'] ?? 'BDT',
             'tran_id'        => $data['tran_id'],
@@ -61,7 +74,7 @@ class SslCommerzService
         ];
 
         try {
-            $response = Http::asForm()->post("{$this->apiUrl}/gwprocess/v4/api.php", $postData);
+            $response = Http::asForm()->post("{$config['api_url']}/gwprocess/v4/api.php", $postData);
 
             $result = $response->json();
 
@@ -99,19 +112,31 @@ class SslCommerzService
      * and amount we expect, so a cheap valid val_id can't be replayed
      * against a different or more expensive order.
      */
-    public function validatePayment(array $data, ?string $expectedTranId = null, string|float|int|null $expectedAmount = null): bool
+    public function validatePayment(
+        array $data,
+        ?string $expectedTranId = null,
+        string|float|int|null $expectedAmount = null,
+        ?Tenant $tenant = null
+    ): bool
     {
         $valId = (string) ($data['val_id'] ?? '');
+        $config = $tenant
+            ? $this->tenantCredentials($tenant)
+            : [
+                'store_id' => $this->storeId,
+                'store_password' => $this->storePassword,
+                'api_url' => $this->apiUrl,
+            ];
 
-        if ($valId === '' || $this->storeId === '' || $this->storePassword === '') {
+        if ($valId === '' || !$config) {
             return false;
         }
 
         try {
-            $response = Http::get("{$this->apiUrl}/validator/api/validationserverAPI.php", [
+            $response = Http::get("{$config['api_url']}/validator/api/validationserverAPI.php", [
                 'val_id'       => $valId,
-                'store_id'     => $this->storeId,
-                'store_passwd' => $this->storePassword,
+                'store_id'     => $config['store_id'],
+                'store_passwd' => $config['store_password'],
                 'format'       => 'json',
             ]);
 
@@ -150,9 +175,28 @@ class SslCommerzService
     /**
      * Check if SSLCommerz is enabled and configured.
      */
-    public function isEnabled(): bool
+    public function isEnabled(?Tenant $tenant = null): bool
     {
+        if ($tenant) {
+            return in_array('sslcommerz', $tenant->available_payment_gateways, true);
+        }
+
         $config = config('saas.payment_gateways.sslcommerz');
         return ($config['enabled'] ?? false) && !empty($this->storeId) && !empty($this->storePassword);
+    }
+
+    private function tenantCredentials(Tenant $tenant): ?array
+    {
+        if (!$this->isEnabled($tenant)) {
+            return null;
+        }
+
+        $sandbox = $tenant->payment_sslcommerz_sandbox;
+
+        return [
+            'store_id' => $tenant->payment_sslcommerz_store_id,
+            'store_password' => $tenant->payment_sslcommerz_store_password,
+            'api_url' => $sandbox ? 'https://sandbox.sslcommerz.com' : 'https://securepay.sslcommerz.com',
+        ];
     }
 }

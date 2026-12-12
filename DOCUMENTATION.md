@@ -515,7 +515,15 @@ All require `role:super_admin` middleware.
 | favicon | string | Favicon path |
 | primary_color | string | Brand color |
 | authorized_wifi_ip | string | Allowed IP for ordering |
-| payment_mode | enum | 'platform' or 'seller' |
+| payment_mode | enum | 'platform' or 'seller'; tenant gateways are available only in seller mode |
+| payment_sslcommerz_enabled | boolean | Enable the tenant's SSLCommerz merchant account |
+| payment_sslcommerz_store_id | encrypted text | Tenant SSLCommerz store ID |
+| payment_sslcommerz_store_password | encrypted text | Tenant SSLCommerz store password |
+| payment_sslcommerz_sandbox | boolean | Use SSLCommerz sandbox |
+| payment_bkash_enabled | boolean | Enable the tenant's bKash merchant account |
+| payment_bkash_app_key / app_secret | encrypted text | Tenant bKash application credentials |
+| payment_bkash_username / password | encrypted text | Tenant bKash API login credentials |
+| payment_bkash_sandbox | boolean | Use bKash sandbox |
 | commission_rate | decimal | Platform commission % |
 | tax_rate | decimal | Tax % |
 | is_active | boolean | Active status |
@@ -601,7 +609,12 @@ All require `role:super_admin` middleware.
 | grand_total | decimal | Final total |
 | type | enum | dine, parcel |
 | status | enum | placed, confirmed, preparing, ready, served, completed, cancelled |
+| payment_method | enum | cash, online |
 | payment_status | enum | pending, paid |
+| payment_gateway | string | Tenant's selected SSLCommerz or bKash provider |
+| transaction_id | string | Merchant transaction reference |
+| gateway_payment_id | string | Gateway payment session identifier (not exposed publicly) |
+| gateway_transaction_reference | string | Gateway-confirmed receipt reference (not exposed publicly) |
 | notes | text | Special instructions |
 
 #### order_items

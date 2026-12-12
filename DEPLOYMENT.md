@@ -126,6 +126,8 @@ php artisan route:cache
 php artisan view:cache
 ```
 
+Tenant-specific SSLCommerz and bKash credentials are managed by a super admin from the tenant editor. Laravel encrypts these credentials using `APP_KEY`; keep that key stable and backed up, since changing it makes existing stored gateway credentials unreadable. Online order payment is available only when the tenant has a complete enabled gateway and uses Seller Collects mode.
+
 ## 4. Nginx Configuration
 
 ```nginx

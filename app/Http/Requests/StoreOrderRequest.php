@@ -21,6 +21,7 @@ class StoreOrderRequest extends FormRequest
             'voucher_code' => 'nullable|string|max:50',
             'notes' => 'nullable|string|max:500',
             'payment_method' => 'required|in:cash,online,pay_later',
+            'payment_gateway' => 'required_if:payment_method,online|nullable|in:sslcommerz,bkash',
             'items' => 'required|array|min:1',
             'items.*.menu_item_id' => 'required|exists:menu_items,id',
             'items.*.qty' => 'required|integer|min:1|max:100',

@@ -5,6 +5,14 @@ import Modal from '../ui/Modal';
 import { adminAPI, apiErrorMessage } from '../../services/api';
 
 const TEXT_FIELDS = ['name', 'email', 'phone', 'address', 'payment_mode', 'commission_rate', 'tax_rate', 'max_users', 'authorized_wifi_ip'];
+const CREDENTIAL_FIELDS = [
+    'payment_sslcommerz_store_id',
+    'payment_sslcommerz_store_password',
+    'payment_bkash_app_key',
+    'payment_bkash_app_secret',
+    'payment_bkash_username',
+    'payment_bkash_password',
+];
 const CLEARABLE_FIELDS = ['phone', 'address', 'authorized_wifi_ip'];
 
 function isValidIpList(value) {
@@ -55,6 +63,20 @@ export default function EditTenantModal({ tenant, isOpen, onClose }) {
             if (value !== '' || CLEARABLE_FIELDS.includes(field)) formData.append(field, value);
         });
 
+        CREDENTIAL_FIELDS.forEach((field) => {
+            const value = form.get(field);
+            if (value) formData.append(field, value);
+        });
+
+        ['payment_sslcommerz_enabled', 'payment_sslcommerz_sandbox', 'payment_bkash_enabled', 'payment_bkash_sandbox'].forEach((field) => {
+            const checkbox = e.target.elements[field];
+            formData.append(field, checkbox.checked ? '1' : '0');
+        });
+
+        ['clear_sslcommerz_credentials', 'clear_bkash_credentials'].forEach((field) => {
+            if (e.target.elements[field].checked) formData.append(field, '1');
+        });
+
         const logo = form.get('logo');
         if (logo && logo.size > 0) formData.append('logo', logo);
 
@@ -70,6 +92,62 @@ export default function EditTenantModal({ tenant, isOpen, onClose }) {
                     <div><label className="label">Restaurant Name</label><input name="name" className="input" defaultValue={tenant.name} required /></div>
                     <div><label className="label">Email</label><input name="email" type="email" className="input" defaultValue={tenant.email} required /></div>
                 </div>
+                <section className="space-y-4 rounded-xl border border-gray-200 p-4">
+                    <div>
+                        <div className="flex items-center justify-between gap-3">
+                            <h3 className="font-semibold text-gray-800">SSLCommerz</h3>
+                            <span className="text-xs text-gray-500">
+                                {tenant.payment_gateway_credentials?.sslcommerz ? 'Credentials configured' : 'Not configured'}
+                            </span>
+                        </div>
+                        <label className="mt-2 flex items-center gap-2 text-sm">
+                            <input name="payment_sslcommerz_enabled" type="checkbox" defaultChecked={tenant.payment_sslcommerz_enabled} />
+                            Enable SSLCommerz for this restaurant
+                        </label>
+                        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <input name="payment_sslcommerz_store_id" className="input" placeholder="Store ID (blank keeps current)" />
+                            <input name="payment_sslcommerz_store_password" type="password" className="input" placeholder="Store password (blank keeps current)" autoComplete="new-password" />
+                        </div>
+                        <label className="mt-3 flex items-center gap-2 text-sm">
+                            <input name="payment_sslcommerz_sandbox" type="checkbox" defaultChecked={tenant.payment_sslcommerz_sandbox} />
+                            Use sandbox
+                        </label>
+                        <label className="mt-2 flex items-center gap-2 text-sm text-red-600">
+                            <input name="clear_sslcommerz_credentials" type="checkbox" />
+                            Clear SSLCommerz credentials and disable it
+                        </label>
+                    </div>
+                    <div className="border-t border-gray-200 pt-4">
+                        <div className="flex items-center justify-between gap-3">
+                            <h3 className="font-semibold text-gray-800">bKash</h3>
+                            <span className="text-xs text-gray-500">
+                                {tenant.payment_gateway_credentials?.bkash ? 'Credentials configured' : 'Not configured'}
+                            </span>
+                        </div>
+                        <label className="mt-2 flex items-center gap-2 text-sm">
+                            <input name="payment_bkash_enabled" type="checkbox" defaultChecked={tenant.payment_bkash_enabled} />
+                            Enable bKash for this restaurant
+                        </label>
+                        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <input name="payment_bkash_app_key" className="input" placeholder="App key (blank keeps current)" />
+                            <input name="payment_bkash_app_secret" type="password" className="input" placeholder="App secret (blank keeps current)" autoComplete="new-password" />
+                            <input name="payment_bkash_username" className="input" placeholder="Username (blank keeps current)" />
+                            <input name="payment_bkash_password" type="password" className="input" placeholder="Password (blank keeps current)" autoComplete="new-password" />
+                        </div>
+                        <label className="mt-3 flex items-center gap-2 text-sm">
+                            <input name="payment_bkash_sandbox" type="checkbox" defaultChecked={tenant.payment_bkash_sandbox} />
+                            Use sandbox
+                        </label>
+                        <label className="mt-2 flex items-center gap-2 text-sm text-red-600">
+                            <input name="clear_bkash_credentials" type="checkbox" />
+                            Clear bKash credentials and disable it
+                        </label>
+                    </div>
+                    <p className="text-xs text-gray-500">Credentials are encrypted in storage and never returned by the API. Online checkout is disabled unless this tenant has a complete, enabled gateway.</p>
+                    {tenant.payment_mode === 'platform' && (
+                        <p className="text-xs text-amber-700">Online checkout remains disabled while this tenant is set to Platform Collects; tenant-owned gateway accounts are only used in Seller Collects mode.</p>
+                    )}
+                </section>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div><label className="label">Phone</label><input name="phone" className="input" defaultValue={tenant.phone || ''} /></div>
                     <div>

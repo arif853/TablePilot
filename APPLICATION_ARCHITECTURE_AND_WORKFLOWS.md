@@ -304,8 +304,10 @@ Expiry:
 	 - Item availability and quantities
 5. Order is created through `BillingService` transaction.
 6. `NewOrderCreated` is broadcast to tenant order channel.
-7. If payment is online and gateway enabled, payment URL is returned and user is redirected.
-8. Customer tracks order with public order-tracking endpoint.
+7. Online payment options are shown only for complete, enabled tenant gateway credentials; the tenant must use Seller Collects mode.
+8. The customer selects SSLCommerz or bKash, and the order uses that tenant's merchant account (there is no platform credential fallback).
+9. The payment URL is returned and the customer is redirected. If session creation fails, the customer can retry from the order tracking page.
+10. Customer tracks order with the public order-tracking endpoint.
 
 ### 7.7 Payment workflow
 
@@ -314,10 +316,11 @@ Cash/pay later:
 2. Staff/admin can mark order paid from dashboard.
 
 Online payment:
-1. Transaction is initiated (SSLCommerz).
-2. Order stores gateway and transaction identifiers.
-3. Success callback or IPN validates and updates payment as paid.
-4. Customer is redirected back to tracking page with payment outcome.
+1. A platform admin configures tenant-specific SSLCommerz store credentials or bKash API credentials and selects sandbox/live mode.
+2. Credentials are encrypted at rest and omitted from API responses. Online checkout is disabled for tenants in Platform Collects mode or without a complete configured gateway.
+3. SSLCommerz callbacks/IPNs are validated against that tenant's store credentials. bKash checkout uses that tenant's token, create, and execute APIs; the completed transaction, merchant invoice, amount, and currency are checked before marking paid.
+4. Orders store the selected gateway and transaction references; stale payment attempts cannot confirm a superseded attempt.
+5. Customer is redirected back to tracking page with payment outcome and can retry a pending payment.
 
 ### 7.8 Kitchen workflow
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { orderAPI } from '../../services/api';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { customerAPI, orderAPI } from '../../services/api';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import StatusBadge from '../../components/ui/StatusBadge';
 import POSInvoice from '../../components/POSInvoice';
@@ -14,6 +14,7 @@ import {
     HiOutlineClipboardList,
     HiOutlineRefresh,
 } from 'react-icons/hi';
+import toast from 'react-hot-toast';
 
 const STATUS_STEPS = ['placed', 'confirmed', 'preparing', 'ready', 'served', 'completed'];
 const STATUS_EMOJIS = { placed: '📋', confirmed: '✅', preparing: '👨‍🍳', ready: '🔔', served: '🍽️', completed: '🎉' };
@@ -48,6 +49,7 @@ export default function OrderTrackingPage() {
     const [showInvoice, setShowInvoice] = useState(false);
     const [invoiceData, setInvoiceData] = useState(null);
     const [recentOrders, setRecentOrders] = useState([]);
+    const [retryGateway, setRetryGateway] = useState('');
     const urlAccessToken = searchParams.get('access_token') || '';
     const accessToken = urlAccessToken || getStoredAccessToken(orderNumber);
 
@@ -61,6 +63,29 @@ export default function OrderTrackingPage() {
         refetchInterval: 5000,
         enabled: !!orderNumber,
     });
+
+    const retryPayment = useMutation({
+        mutationFn: (gateway) => customerAPI.initiatePayment(orderNumber, accessToken, gateway),
+        onSuccess: (response) => {
+            const paymentUrl = response.data?.data?.payment_url;
+            if (!paymentUrl) {
+                toast.error('The payment provider did not return a checkout link.');
+                return;
+            }
+            window.location.href = paymentUrl;
+        },
+        onError: (error) => toast.error(error.response?.data?.message || 'Could not start payment. Please try again.'),
+    });
+
+    const availableGateways = data?.available_payment_gateways || [];
+
+    useEffect(() => {
+        if (availableGateways.length > 0 && !availableGateways.includes(retryGateway)) {
+            setRetryGateway(data?.payment_gateway && availableGateways.includes(data.payment_gateway)
+                ? data.payment_gateway
+                : availableGateways[0]);
+        }
+    }, [availableGateways, data?.payment_gateway, retryGateway]);
 
     useEffect(() => {
         if (!orderNumber || !urlAccessToken) return;
@@ -222,6 +247,31 @@ export default function OrderTrackingPage() {
                         <a href={data.payment_url} className="block mt-3 text-center bg-restaurant text-on-restaurant text-sm font-medium py-2.5 rounded-xl hover:opacity-90 transition">
                             Complete Payment
                         </a>
+                    )}
+                    {data.payment_method === 'online' && !isPaid && availableGateways.length > 0 && accessToken && (
+                        <div className="mt-3 space-y-2">
+                            {availableGateways.length > 1 && (
+                                <select
+                                    className="input"
+                                    value={retryGateway}
+                                    onChange={(event) => setRetryGateway(event.target.value)}
+                                >
+                                    {availableGateways.map((gateway) => (
+                                        <option key={gateway} value={gateway}>
+                                            {gateway === 'bkash' ? 'bKash' : 'SSLCommerz'}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => retryPayment.mutate(retryGateway)}
+                                disabled={!retryGateway || retryPayment.isPending}
+                                className="w-full text-center bg-restaurant text-on-restaurant text-sm font-medium py-2.5 rounded-xl hover:opacity-90 transition disabled:opacity-50"
+                            >
+                                {retryPayment.isPending ? 'Starting payment...' : 'Retry online payment'}
+                            </button>
+                        </div>
                     )}
                     {data.transaction_id && (
                         <p className="text-xs text-gray-500 mt-2">Transaction: {data.transaction_id}</p>

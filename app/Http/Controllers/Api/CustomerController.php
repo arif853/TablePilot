@@ -38,6 +38,7 @@ class CustomerController extends BaseApiController
 
         // Ensure tax_rate reflects the actual VAT rate used for calculations
         $data['tax_rate'] = $tenantModel->default_vat_rate ?? $tenantModel->tax_rate ?? 0;
+        $data['payment_gateways'] = $tenantModel->available_payment_gateways;
 
         return $this->success($data);
     }

@@ -63,8 +63,10 @@ Route::prefix('payment/sslcommerz')->group(function () {
 });
 
 Route::prefix('payment/bkash')->group(function () {
-    Route::post('callback', [PaymentController::class, 'bkashSubscriptionCallback']);
+    Route::match(['get', 'post'], 'callback', [PaymentController::class, 'bkashCallback']);
 });
+
+Route::post('payment/order/initiate', [PaymentController::class, 'initiate']);
 
 // Onboarding Payment Callbacks (public, from SSLCommerz gateway redirects)
 Route::prefix('onboarding/payment')->group(function () {

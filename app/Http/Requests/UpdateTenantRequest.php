@@ -45,6 +45,18 @@ class UpdateTenantRequest extends FormRequest
             'tax_rate' => 'nullable|numeric|min:0|max:100',
             'max_users' => 'nullable|integer|min:1|max:999',
             'is_active' => 'sometimes|boolean',
+            'payment_sslcommerz_enabled' => 'sometimes|boolean',
+            'payment_sslcommerz_store_id' => 'nullable|string|max:255',
+            'payment_sslcommerz_store_password' => 'nullable|string|max:255',
+            'payment_sslcommerz_sandbox' => 'sometimes|boolean',
+            'payment_bkash_enabled' => 'sometimes|boolean',
+            'payment_bkash_app_key' => 'nullable|string|max:255',
+            'payment_bkash_app_secret' => 'nullable|string|max:255',
+            'payment_bkash_username' => 'nullable|string|max:255',
+            'payment_bkash_password' => 'nullable|string|max:255',
+            'payment_bkash_sandbox' => 'sometimes|boolean',
+            'clear_sslcommerz_credentials' => 'sometimes|boolean',
+            'clear_bkash_credentials' => 'sometimes|boolean',
         ];
     }
 }

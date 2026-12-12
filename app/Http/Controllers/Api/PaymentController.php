@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Order;
 use App\Models\Subscription;
+use App\Services\BkashService;
+use App\Services\OrderPaymentService;
 use App\Services\SslCommerzService;
 use App\Services\SubscriptionService;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +18,8 @@ class PaymentController extends BaseApiController
 
     public function __construct(
         SslCommerzService $sslCommerz,
-        protected SubscriptionService $subscriptionService
+        protected SubscriptionService $subscriptionService,
+        protected BkashService $bkash
     ) {
         $this->sslCommerz = $sslCommerz;
     }
@@ -34,20 +37,56 @@ class PaymentController extends BaseApiController
         return redirect(rtrim(config('app.frontend_url', config('app.url')), '/') . '/dashboard/settings?tab=subscription&status=' . $status);
     }
 
-    public function bkashSubscriptionCallback(Request $request): JsonResponse
+    public function bkashCallback(Request $request)
     {
-        // No bKash verification is implemented. Never activate on an unverified callback.
-        return $this->error('bKash payments are not available.', 501);
+        $tranId = (string) $request->input('tran_id', '');
+        if ($this->isSubscriptionTranId($tranId)) {
+            return $this->error('bKash subscription payments are not available.', 501);
+        }
+
+        $paymentId = (string) $request->input('paymentID', '');
+        $order = $paymentId === ''
+            ? null
+            : Order::withoutGlobalScopes()
+                ->where('payment_gateway', 'bkash')
+                ->where('gateway_payment_id', $paymentId)
+                ->first();
+
+        if (!$order) {
+            return $this->redirectToOrder(null, 'failed');
+        }
+
+        if (strtolower((string) $request->input('status')) !== 'success') {
+            return $this->redirectToOrder($order, strtolower((string) $request->input('status')) === 'cancel' ? 'cancelled' : 'failed');
+        }
+
+        if ($order->payment_status !== 'paid') {
+            $payment = $this->bkash->executePayment($paymentId, $order->tenant);
+            if (!$this->isValidBkashPayment($payment, $order, $paymentId)) {
+                Log::warning('bKash order callback validation failed', [
+                    'order_id' => $order->id,
+                    'payment_id' => $paymentId,
+                ]);
+
+                return $this->redirectToOrder($order, 'failed');
+            }
+
+            $this->markOrderPaid($order, (string) $payment['trxID']);
+        }
+
+        return $this->redirectToOrder($order, 'success');
     }
 
     /**
-     * Initiate SSLCommerz payment for an order.
+     * Initiate a tenant-configured payment for an order.
      * Called after order is placed with payment_method = 'online'.
      */
     public function initiate(Request $request): JsonResponse
     {
         $request->validate([
             'order_number' => 'required|string|max:100',
+            'access_token' => 'required|string|max:100',
+            'payment_gateway' => 'required|in:sslcommerz,bkash',
         ]);
 
         $order = Order::withoutGlobalScopes()
@@ -55,6 +94,11 @@ class PaymentController extends BaseApiController
             ->first();
 
         if (!$order) {
+            return $this->notFound('Order not found');
+        }
+
+        if (empty($order->public_access_token)
+            || !hash_equals((string) $order->public_access_token, (string) $request->input('access_token'))) {
             return $this->notFound('Order not found');
         }
 
@@ -70,38 +114,9 @@ class PaymentController extends BaseApiController
             return $this->error('Cancelled orders cannot be paid online', 422);
         }
 
-        if (!$this->sslCommerz->isEnabled()) {
-            return $this->error('Online payment is not available at this time', 503);
-        }
-
-        $tranId = 'ORDER-' . $order->order_number . '-' . time();
-        $baseUrl = rtrim(config('app.url'), '/');
-
-        $result = $this->sslCommerz->initiatePayment([
-            'amount'         => $order->grand_total,
-            'currency'       => 'BDT',
-            'tran_id'        => $tranId,
-            'success_url'    => "{$baseUrl}/api/payment/sslcommerz/success",
-            'fail_url'       => "{$baseUrl}/api/payment/sslcommerz/fail",
-            'cancel_url'     => "{$baseUrl}/api/payment/sslcommerz/cancel",
-            'ipn_url'        => "{$baseUrl}/api/payment/sslcommerz/ipn",
-            'customer_name'  => $order->customer_name ?? 'Customer',
-            'customer_phone' => $order->customer_phone ?? '01700000000',
-            'product_name'   => "Order #{$order->order_number}",
-            'num_items'      => $order->items()->count(),
-        ]);
-
+        $result = app(OrderPaymentService::class)->initiate($order, $request->input('payment_gateway'));
         if ($result['success']) {
-            // Store transaction ID on the order
-            $order->update([
-                'transaction_id'  => $tranId,
-                'payment_gateway' => 'sslcommerz',
-            ]);
-
-            return $this->success([
-                'payment_url' => $result['gateway_url'],
-                'tran_id'     => $tranId,
-            ], 'Payment initiated');
+            return $this->success($result, 'Payment initiated');
         }
 
         return $this->error($result['error'] ?? 'Could not initiate payment', 500);
@@ -123,7 +138,9 @@ class PaymentController extends BaseApiController
             return $this->redirectToOrder(null, 'failed');
         }
 
-        if (!$this->sslCommerz->validatePayment($request->all(), $tranId, $order->grand_total)) {
+        if ($order->payment_gateway !== 'sslcommerz'
+            || $order->transaction_id !== $tranId
+            || !$this->sslCommerz->validatePayment($request->all(), $tranId, $order->grand_total, $order->tenant)) {
             Log::warning('SSLCommerz success callback validation failed', ['tran_id' => $tranId]);
             return $this->redirectToOrder($order, 'failed');
         }
@@ -176,7 +193,9 @@ class PaymentController extends BaseApiController
             return $this->error('Order not found for transaction', 404);
         }
 
-        if (!$this->sslCommerz->validatePayment($request->all(), $tranId, $order->grand_total)) {
+        if ($order->payment_gateway !== 'sslcommerz'
+            || $order->transaction_id !== $tranId
+            || !$this->sslCommerz->validatePayment($request->all(), $tranId, $order->grand_total, $order->tenant)) {
             Log::warning('SSLCommerz IPN validation failed', ['tran_id' => $tranId]);
             return $this->error('Invalid payment notification', 400);
         }
@@ -254,10 +273,25 @@ class PaymentController extends BaseApiController
             ->update([
                 'payment_status' => 'paid',
                 'paid_at'        => now(),
-                'transaction_id' => $reference,
+                'gateway_transaction_reference' => $reference,
             ]);
 
         return $updated > 0;
+    }
+
+    private function isValidBkashPayment(?array $payment, Order $order, string $paymentId): bool
+    {
+        if (!$payment
+            || ($payment['transactionStatus'] ?? null) !== 'Completed'
+            || ($payment['paymentID'] ?? null) !== $paymentId
+            || ($payment['merchantInvoiceNumber'] ?? null) !== $order->transaction_id
+            || strtoupper((string) ($payment['currency'] ?? '')) !== 'BDT'
+            || empty($payment['trxID'])) {
+            return false;
+        }
+
+        return number_format((float) ($payment['amount'] ?? 0), 2, '.', '')
+            === number_format((float) $order->grand_total, 2, '.', '');
     }
 
     private function isSubscriptionTranId(?string $tranId): bool
